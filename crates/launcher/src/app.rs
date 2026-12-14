@@ -86,12 +86,8 @@ impl LaunchPrep {
 fn install_roster_saves(saves: &Path, info: &mods::ModInfo) -> Result<String, String> {
     let mut names = Vec::new();
     for (k, save) in info.roster_saves.iter().enumerate() {
-        let name = match roster_saves::save_name(save) {
-            n if n.is_empty() || n.starts_with("ROSTER ") => {
-                if info.roster_saves.len() > 1 { format!("{} {}", info.name, k + 1) } else { info.name.clone() }
-            }
-            n => n,
-        };
+        // Named as the mod is in the launcher, so the game's list matches.
+        let name = if info.roster_saves.len() > 1 { format!("{} {}", info.name, k + 1) } else { info.name.clone() };
         roster_saves::install(saves, save, &name)?;
         names.push(name);
     }
@@ -768,7 +764,7 @@ impl App {
                     self.cfg.mods.push((m.id.clone(), true));
                 }
             }
-            if !self.cfg.roster_mod.is_empty() && !list.iter().any(|m| m.id == self.cfg.roster_mod && m.rosters) {
+            if !self.cfg.roster_mod.is_empty() && !list.iter().any(|m| m.id == self.cfg.roster_mod && (m.rosters || !m.roster_saves.is_empty())) {
                 self.cfg.roster_mod.clear();
             }
             if before != self.cfg.mods {
@@ -822,19 +818,22 @@ impl App {
         });
     }
 
-    /// Puts a roster save (a file the player picked) into the game's saves.
+    /// Brings a roster save (a file the player picked) into the library as rosters of its
+    /// own, puts it in the game's saves and picks it; then asks for its name.
     fn add_roster_save(&mut self, file: PathBuf) {
         if !self.mods_can_change() {
             return;
         }
-        let saves = self.cfg.save_dir();
+        let (install, saves) = (self.install_path(), self.cfg.save_dir());
         self.mods_job.run(move || {
             let name = match roster_saves::save_name(&file) {
                 n if n.is_empty() || n.starts_with("ROSTER ") => "Imported roster".to_string(),
                 n => n,
             };
-            roster_saves::install(&saves, &file, &name)?;
-            Ok(roster_save_note(&name))
+            let id = mods::import_roster_save(&file, &install, &name)?;
+            let info = mods::read_mod(&mods::library_dir(&install).join(&id)).ok_or("the roster went missing")?;
+            let note = install_roster_saves(&saves, &info)?;
+            Ok(format!("rosternew:{id}\n{note}"))
         });
     }
 
@@ -851,9 +850,20 @@ impl App {
     fn finish_mods_job(&mut self) {
         let Some(r) = self.mods_job.take() else { return };
         self.mods_list = None;
+        self.rosters_for = None; // a mod's name may have changed
         match r {
             Ok(done) => {
-                if let Some(rest) = done.strip_prefix("roster:") {
+                if let Some(rest) = done.strip_prefix("rosternew:") {
+                    // A roster save just added: picked, and its name asked for.
+                    let (id, note) = rest.split_once('\n').unwrap_or((rest, ""));
+                    let (id, note) = (id.to_string(), note.to_string());
+                    self.mods_list = None;
+                    self.use_roster_mod(id.clone());
+                    self.view.rename_prompt = id;
+                    if !note.is_empty() {
+                        self.toast(note);
+                    }
+                } else if let Some(rest) = done.strip_prefix("roster:") {
                     // A roster the player loaded: used from now on (offline).
                     let (id, note) = rest.split_once('\n').unwrap_or((rest, ""));
                     let (id, note) = (id.to_string(), note.to_string());
@@ -880,7 +890,38 @@ impl App {
         self.cfg.save();
         self.rosters_for = None;
         self.apply_pack_choices();
-        self.toast(format!("Using the {name} rosters - offline only"));
+        let current = self.cfg.roster_mod.clone();
+        let info = self.mods().iter().find(|m| m.id == current).cloned();
+        match info {
+            // A roster save: into the game's saves (again, if it was taken out), to load in the game.
+            Some(info) if !info.roster_saves.is_empty() && !self.mods_job.busy() => {
+                let saves = self.cfg.save_dir();
+                self.mods_job.run(move || {
+                    install_roster_saves(&saves, &info)?;
+                    Ok(format!("Using {} - offline only. In the game, load \"{}\" from your saved rosters", info.name, info.name))
+                });
+            }
+            _ => self.toast(format!("Using the {name} rosters - offline only")),
+        }
+    }
+
+    /// Gives a mod (or roster save) the name the launcher shows, and the game for a roster save.
+    fn rename_mod(&mut self, id: String, name: String) {
+        let name = name.trim().to_string();
+        self.view.rename_prompt.clear();
+        if name.is_empty() || !self.mods_can_change() {
+            return;
+        }
+        let info = self.mods().iter().find(|m| m.id == id).cloned();
+        let (install, saves) = (self.install_path(), self.cfg.save_dir());
+        self.mods_job.run(move || {
+            mods::rename_mod(&install, &id, &name)?;
+            if let Some(mut info) = info.filter(|i| !i.roster_saves.is_empty()) {
+                info.name = name.clone();
+                let _ = install_roster_saves(&saves, &info);
+            }
+            Ok(format!("Renamed to {name}"))
+        });
     }
 
     fn move_mod(&mut self, id: &str, by: i32) {
@@ -1405,7 +1446,7 @@ impl App {
                 self.game_spawned(child);
                 let rosters = match self.cfg.roster_mod.clone() {
                     id if id.is_empty() => "the game's own 2014-15 rosters".to_string(),
-                    id => format!("the {} rosters", self.mod_name(&id)),
+                    id => format!("custom rosters from {}", self.mod_name(&id)),
                 };
                 self.toast(format!("Game started offline with {rosters}"));
             }
@@ -2012,9 +2053,11 @@ impl App {
                     });
                 }
             }
+            "mod_rename" => self.rename_mod(text("id"), text("name")),
+            "rename_cancel" => self.view.rename_prompt.clear(),
             "use_mod_rosters" => {
                 let id = text("id");
-                if self.mods().iter().any(|m| m.id == id && m.rosters) {
+                if self.mods().iter().any(|m| m.id == id && (m.rosters || !m.roster_saves.is_empty())) {
                     self.use_roster_mod(id);
                 }
             }
@@ -2304,7 +2347,7 @@ impl App {
             let pack = packs::installed_pack(&self.install_path());
             let roster_mod = self.cfg.roster_mod.clone();
             self.view.rosters_in_use = if self.cfg.classic_rosters && !roster_mod.is_empty() {
-                format!("{} (from a mod, offline)", self.mod_name(&roster_mod))
+                format!("{} (custom rosters, offline)", self.mod_name(&roster_mod))
             } else if pack.is_empty() {
                 "the game's own (2014-15)".to_string()
             } else {
@@ -2330,6 +2373,7 @@ impl App {
         self.view.latest_art = self.cfg.latest_art;
         self.view.classic_rosters = self.cfg.classic_rosters;
         self.view.roster_mod = if self.cfg.classic_rosters { self.cfg.roster_mod.clone() } else { String::new() };
+        self.view.roster_mod_name = if self.view.roster_mod.is_empty() { String::new() } else { self.mod_name(&self.view.roster_mod.clone()) };
         self.finish_mods_job();
         self.finish_music();
         if self.view.page == "Music" && !self.music_read && self.cfg.installed() {

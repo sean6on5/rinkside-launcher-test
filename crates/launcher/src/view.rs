@@ -145,6 +145,10 @@ pub struct View {
     pub classic_rosters: bool,
     /// With classic_rosters: the mod whose rosters are used ("" for the game's own).
     pub roster_mod: String,
+    /// Its name ("" for none).
+    pub roster_mod_name: String,
+    /// A mod or roster save just added whose name to ask for ("" for none).
+    pub rename_prompt: String,
     pub rosters_busy: bool,
 
     // --- Music (game/audio/music) ---

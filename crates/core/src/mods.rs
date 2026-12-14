@@ -253,6 +253,36 @@ pub fn import_mod(from: &Path, install: &Path, rosters_only: bool) -> Result<Str
     Ok(id)
 }
 
+/// Brings one roster save into the library as a mod of its own, named `name`; its id.
+pub fn import_roster_save(file: &Path, install: &Path, name: &str) -> Result<String, String> {
+    if !crate::roster_saves::is_roster_save(file) {
+        return Err("that isn't a roster save (the game's saved rosters start with \"RosterFile\")".into());
+    }
+    let lib = library_dir(install);
+    let base = slug(name);
+    let mut id = base.clone();
+    let mut n = 2;
+    while lib.join(&id).exists() {
+        id = format!("{base}-{n}");
+        n += 1;
+    }
+    let fname = file.file_name().ok_or("no file name")?;
+    let dir = lib.join(&id).join("save").join(fname);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::copy(file, dir.join(fname)).map_err(|e| format!("couldn't copy the roster save: {e}"))?;
+    rename_mod(install, &id, name)?;
+    Ok(id)
+}
+
+/// Sets the name a mod shows (its mod.json "name"), keeping the rest of mod.json.
+pub fn rename_mod(install: &Path, id: &str, name: &str) -> Result<(), String> {
+    let dir = join_rel(&library_dir(install), id).filter(|_| !id.contains(['/', '\\'])).ok_or("no such mod")?;
+    let path = dir.join("mod.json");
+    let mut meta = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).filter(Value::is_object).unwrap_or_else(|| serde_json::json!({}));
+    meta["name"] = Value::String(name.trim().to_string());
+    std::fs::write(&path, serde_json::to_string_pretty(&meta).unwrap()).map_err(|e| format!("couldn't rename it: {e}"))
+}
+
 /// Deletes a mod from the library (take mods out of the game first).
 pub fn delete_mod(install: &Path, id: &str) -> Result<(), String> {
     let dir = join_rel(&library_dir(install), id).filter(|_| !id.contains(['/', '\\'])).ok_or("no such mod")?;

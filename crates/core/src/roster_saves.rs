@@ -151,6 +151,19 @@ pub fn install(save_dir: &Path, save: &Path, name: &str) -> Result<usize, String
     let stamp = now_stamp();
     for (dir, xuid) in &profiles {
         let title = dir.join(TITLE);
+        let headers = title.join("Headers").join(SAVEGAMES);
+        // Already there (the same rosters): only its name changes.
+        let same = std::fs::read_dir(title.join(SAVEGAMES)).into_iter().flatten().flatten().find_map(|e| {
+            let f = e.file_name().to_string_lossy().into_owned();
+            let p = e.path().join(&f);
+            (std::fs::metadata(&p).map(|m| m.len() == data.len() as u64).unwrap_or(false) && std::fs::read(&p).ok()? == data).then_some(f)
+        });
+        if let Some(file) = same {
+            std::fs::create_dir_all(&headers).map_err(|e| e.to_string())?;
+            std::fs::write(headers.join(format!("{file}.header")), make_header(&display, &file, *xuid))
+                .map_err(|e| format!("can't write the save's name: {e}"))?;
+            continue;
+        }
         // A file name of its own (the game's are "ROSTER <date>"), never over one of the player's.
         let mut n = 0;
         let file = loop {
@@ -161,7 +174,6 @@ pub fn install(save_dir: &Path, save: &Path, name: &str) -> Result<usize, String
             n += 1;
         };
         let folder = title.join(SAVEGAMES).join(&file);
-        let headers = title.join("Headers").join(SAVEGAMES);
         std::fs::create_dir_all(&folder).and_then(|_| std::fs::create_dir_all(&headers)).map_err(|e| e.to_string())?;
         std::fs::write(folder.join(&file), &data).map_err(|e| format!("can't write the save: {e}"))?;
         std::fs::write(headers.join(format!("{file}.header")), make_header(&display, &file, *xuid))
@@ -199,22 +211,22 @@ mod tests {
         assert!(install(&saves, &save, "Legacy Mod").is_err()); // no profile yet
         std::fs::create_dir_all(saves.join("E000000063CD98F9")).unwrap();
         assert_eq!(install(&saves, &save, "Legacy Mod").unwrap(), 1);
-        assert_eq!(install(&saves, &save, "Legacy Mod").unwrap(), 1); // a second copy, not over the first
+        assert_eq!(install(&saves, &save, "Fantasy League").unwrap(), 1); // the same save, renamed
         let headers: Vec<_> = std::fs::read_dir(saves.join("E000000063CD98F9").join(TITLE).join("Headers").join(SAVEGAMES))
             .unwrap()
             .flatten()
             .map(|e| e.path())
             .collect();
-        assert_eq!(headers.len(), 2);
+        assert_eq!(headers.len(), 1);
         let h = std::fs::read(&headers[0]).unwrap();
         assert_eq!(h.len(), HEADER_LEN);
-        assert_eq!(header_display_name(&h).unwrap(), "ROSTER1Legacy Mod");
+        assert_eq!(header_display_name(&h).unwrap(), "ROSTER1Fantasy League");
         assert_eq!(&h[0x138..0x140], &0xE000000063CD98F9u64.to_be_bytes());
         assert_eq!(&h[0x140..0x144], &[0x45, 0x41, 0x09, 0xEC]);
         let file = headers[0].file_stem().unwrap().to_string_lossy().into_owned();
         let copied = saves.join("E000000063CD98F9").join(TITLE).join(SAVEGAMES).join(&file).join(&file);
         assert_eq!(std::fs::read(&copied).unwrap(), b"RosterFile\0\0rest");
-        assert_eq!(save_name(&copied), "Legacy Mod");
+        assert_eq!(save_name(&copied), "Fantasy League");
         assert!(install(&saves, &dir.join("nope"), "x").is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }

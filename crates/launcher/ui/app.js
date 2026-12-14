@@ -395,6 +395,7 @@
       : "Ready to play");
     setText($("#playLede"), !supported ? "NHL Legacy can't run on a Mac yet. Mac support is coming soon. Until then you can sign in, check your profile and keep up with friends here."
       : !S.installed ? "Install the game from your own disc to start playing."
+      : S.classic_rosters && S.roster_mod_name ? `You're using custom rosters from ${S.roster_mod_name}.`
       : S.classic_rosters ? "You're on the original 2014-15 rosters. Switch to the current rosters on the Install page to play online."
       : !S.signed_in ? "Sign in to play ranked and friendly games online, or play offline without an account."
       : "Ranked quick matches and games with friends on the RinkSide server.");
@@ -528,17 +529,33 @@
     show($("#rostersBox"), S.installed);
     show($("#rostersBusy"), S.rosters_busy);
     setText($("#rostersInUse"), "In use: " + S.rosters_in_use);
-    const rosterMods = (S.mods || []).filter((m) => m.has_rosters);
-    rebuild($("#rosMods"), JSON.stringify([rosterMods.map((m) => [m.id, m.name]), S.roster_mod, S.game_running]), () =>
-      rosterMods.map((m) => `<button type="button" class="radio" role="radio" data-roster-mod="${esc(m.id)}" aria-checked="${S.roster_mod === m.id}" ${S.game_running ? "disabled" : ""}><span class="ring"></span><span>${esc(m.name)} rosters (offline only)</span></button>`).join(""));
+    const rosterMods = (S.mods || []).filter((m) => m.has_rosters || m.roster_saves > 0);
+    rebuild($("#rosMods"), JSON.stringify([rosterMods.map((m) => [m.id, m.name, m.roster_saves]), S.roster_mod, S.game_running]), () =>
+      rosterMods.map((m) => `<button type="button" class="radio" role="radio" data-roster-mod="${esc(m.id)}" aria-checked="${S.roster_mod === m.id}" ${S.game_running ? "disabled" : ""}><span class="ring"></span><span>${esc(m.name)} (${m.has_rosters ? "" : "roster save, "}offline only)</span></button>`).join(""));
+    // Naming: asked right after a roster save is added, or on "Rename these rosters".
+    const renameId = S.rename_prompt || rosRenaming;
+    const renaming = rosterMods.find((m) => m.id === renameId);
+    show($("#rosRenameBtn"), !!S.roster_mod && !renaming);
+    show($("#rosRename"), !!renaming);
+    if (renaming && rosRenameFor !== renaming.id) {
+      rosRenameFor = renaming.id;
+      $("#rosRenameInput").value = renaming.name;
+      setTimeout(() => { $("#rosRenameInput").focus(); $("#rosRenameInput").select(); }, 0);
+    }
+    if (!renaming) rosRenameFor = "";
+    setText($("#rosRenameLabel"), S.rename_prompt ? "Added. What should these rosters be called? (Shown here and in the game's saved rosters.)" : "Name these rosters");
+    $("#rosRenameSave").disabled = S.mods_busy;
     $("#rosLoad").disabled = $("#rosSave").disabled = S.game_running || S.mods_busy;
     for (const [id, on] of [["#rosNew", !S.classic_rosters], ["#rosOld", S.classic_rosters && !S.roster_mod]]) {
       const r = $(id);
       r.disabled = S.game_running;
       if (!held(r)) r.setAttribute("aria-checked", String(on));
     }
+    const inUse = rosterMods.find((m) => m.id === S.roster_mod);
     setText($("#rostersNote"), S.roster_mod
-      ? "Rosters from a mod. Online play needs the current rosters, so the game starts offline."
+      ? (inUse && !inUse.has_rosters
+        ? "A roster save: it's in your game saves, so load it in the game from your saved rosters. Online play needs the current rosters, so the game starts offline."
+        : "Custom rosters. Online play needs the current rosters, so the game starts offline.")
       : S.classic_rosters
       ? "The game's original players and teams, as on the disc. Online play needs the current rosters, so the game starts offline."
       : "RinkSide keeps them up to date on start and before every game, so everyone online plays with the same rosters.");
@@ -625,10 +642,21 @@
   });
   $("#rosLoad").addEventListener("click", () => call("roster_load"));
   $("#rosSave").addEventListener("click", () => call("roster_save_add"));
+  let rosRenaming = "", rosRenameFor = "";
+  $("#rosRenameBtn").addEventListener("click", () => { rosRenaming = S.roster_mod; render(); });
+  function rosRenameDone(save) {
+    const id = S.rename_prompt || rosRenaming;
+    rosRenaming = "";
+    if (save && $("#rosRenameInput").value.trim()) call("mod_rename", { id, name: $("#rosRenameInput").value });
+    else call("rename_cancel");
+  }
+  $("#rosRenameSave").addEventListener("click", () => rosRenameDone(true));
+  $("#rosRenameCancel").addEventListener("click", () => rosRenameDone(false));
+  $("#rosRenameInput").addEventListener("keydown", (e) => { if (e.key === "Enter") rosRenameDone(true); else if (e.key === "Escape") rosRenameDone(false); });
 
   // --- Mods -----------------------------------------------------------------------
 
-  let modArmed = null, modArmedTimer = 0;
+  let modArmed = null, modArmedTimer = 0, modRenaming = null;
   function renderMods() {
     show($("#modsNoInstall"), !S.installed);
     show($("#modsBox"), S.installed);
@@ -637,27 +665,34 @@
     for (const id of ["#modsAdd", "#modsRefresh"]) $(id).disabled = locked;
     const list = S.mods || [];
     show($("#modsEmpty"), list.length === 0);
-    rebuild($("#modsList"), JSON.stringify([list, locked, modArmed]), () => list.map((m, i) => {
-      const about = [m.version && "v" + m.version, m.author && "by " + m.author, m.files + (m.files === 1 ? " file" : " files")].filter(Boolean).join(" \u00b7 ");
-      const rosters = m.has_rosters
+    rebuild($("#modsList"), JSON.stringify([list, locked, modArmed, modRenaming]), () => list.map((m, i) => {
+      const about = [m.version && "v" + m.version, m.author && "by " + m.author, m.files === 0 && m.roster_saves > 0 ? "Roster save (pick it on the Install page's Rosters card)" : m.files + (m.files === 1 ? " file" : " files")].filter(Boolean).join(" \u00b7 ");
+      const rosters = m.has_rosters || m.roster_saves > 0
         ? `<button type="button" class="btn line small" data-mod-rosters ${locked || m.rosters_in_use ? "disabled" : ""}>${m.rosters_in_use ? "Its rosters in use" : "Use its rosters"}</button>`
         : "";
-      const saves = m.roster_saves > 0
-        ? `<button type="button" class="btn line small" data-mod-roster-save ${locked ? "disabled" : ""}>Add its roster save${m.roster_saves > 1 ? "s" : ""} to your saves</button>`
-        : "";
+      const saves = "";
       return `<div class="row compact mod-row${m.on ? "" : " off"}" data-mod="${esc(m.id)}">
         <div class="mod-order">
           <button type="button" class="btn ghost small" data-mod-move="-1" aria-label="Move up" ${i === 0 || locked ? "disabled" : ""}>&#8593;</button>
           <button type="button" class="btn ghost small" data-mod-move="1" aria-label="Move down" ${i === list.length - 1 || locked ? "disabled" : ""}>&#8595;</button>
         </div>
-        <div class="txt"><b>${esc(m.name)}</b><small>${esc(about)}${m.description ? " \u2014 " + esc(m.description) : ""}</small>
+        <div class="txt">${modRenaming === m.id
+          ? `<span class="btn-row"><span class="field slim"><input data-mod-name value="${esc(m.name)}" spellcheck="false" autocomplete="off"></span><button type="button" class="btn small" data-mod-name-save>Save</button><button type="button" class="btn ghost small" data-mod-name-cancel>Cancel</button></span>`
+          : `<b>${esc(m.name)}</b>`}<small>${esc(about)}${m.description ? " \u2014 " + esc(m.description) : ""}</small>
           <span class="mod-tags">${m.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</span></div>
         ${rosters}${saves}
+        <button type="button" class="btn ghost small" data-mod-rename ${locked ? "disabled" : ""}>Rename</button>
         <button type="button" class="btn ghost small danger" data-mod-remove ${locked ? "disabled" : ""}>${modArmed === m.id ? "Click again to remove" : "Remove"}</button>
-        <button type="button" class="switch" role="switch" data-mod-switch aria-label="${esc(m.name)} on" aria-checked="${m.on}" ${locked ? "disabled" : ""}><span class="knob"></span></button>
+        <button type="button" class="switch" role="switch" ${m.files === 0 ? "hidden" : ""} data-mod-switch aria-label="${esc(m.name)} on" aria-checked="${m.on}" ${locked ? "disabled" : ""}><span class="knob"></span></button>
       </div>`;
     }).join(""));
   }
+  $("#modsList").addEventListener("keydown", (e) => {
+    if (!e.target.matches("[data-mod-name]")) return;
+    const row = e.target.closest("[data-mod]");
+    if (e.key === "Enter") { const v = e.target.value.trim(); modRenaming = null; if (v) call("mod_rename", { id: row.dataset.mod, name: v }); else render(); }
+    else if (e.key === "Escape") { modRenaming = null; render(); }
+  });
   $("#modsList").addEventListener("click", (e) => {
     const row = e.target.closest("[data-mod]");
     const b = e.target.closest("button");
@@ -671,6 +706,17 @@
       call("mod_move", { id, by: Number(b.dataset.modMove) });
     } else if (b.hasAttribute("data-mod-rosters")) {
       call("use_mod_rosters", { id });
+    } else if (b.hasAttribute("data-mod-rename")) {
+      modRenaming = id;
+      render();
+      setTimeout(() => { const inp = $("[data-mod-name]"); if (inp) { inp.focus(); inp.select(); } }, 0);
+    } else if (b.hasAttribute("data-mod-name-save")) {
+      const v = $("[data-mod-name]", row).value.trim();
+      modRenaming = null;
+      if (v) call("mod_rename", { id, name: v }); else render();
+    } else if (b.hasAttribute("data-mod-name-cancel")) {
+      modRenaming = null;
+      render();
     } else if (b.hasAttribute("data-mod-roster-save")) {
       call("mod_roster_save", { id });
     } else if (b.hasAttribute("data-mod-remove")) {

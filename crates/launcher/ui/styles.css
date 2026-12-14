@@ -805,6 +805,8 @@ h3 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2
 .music-player .txt small { display: block; color: var(--ink-3); font-size: 12.5px; }
 .music-row { gap: 10px; border-bottom: 1px solid var(--rule); }
 .music-edit { display: grid; gap: 12px; }
+.rename-box { display: grid; gap: 6px; margin: 10px 0; }
+.rename-box .field, .mod-row .field { min-width: 260px; }
 .music-player.editing { position: static; }
 .music-edit-grid { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 12px; }
 .music-edit-grid.two { grid-template-columns: 1fr 1fr; }

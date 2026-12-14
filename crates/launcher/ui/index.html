@@ -218,8 +218,16 @@
               <div class="btn-row">
                 <button type="button" class="btn ghost small" id="rosLoad"><i data-i="plus"></i><span>Load your own roster folder</span></button>
                 <button type="button" class="btn ghost small" id="rosSave"><i data-i="plus"></i><span>Add a roster save</span></button>
+                <button type="button" class="btn ghost small" id="rosRenameBtn" hidden><span>Rename these rosters</span></button>
               </div>
-              <p class="fine">A roster save (from Xenia or another player, e.g. ROSTER 20261213013254) goes into your game saves: load it in the game from your saved rosters.</p>
+              <div class="rename-box" id="rosRename" hidden>
+                <label class="fine" for="rosRenameInput" id="rosRenameLabel">Name these rosters</label>
+                <div class="btn-row">
+                  <span class="field slim"><input id="rosRenameInput" placeholder="e.g. Legacy Classic Mod or Fantasy League" spellcheck="false" autocomplete="off"></span>
+                  <button type="button" class="btn small" id="rosRenameSave"><span>Save name</span></button>
+                  <button type="button" class="btn ghost small" id="rosRenameCancel"><span>Keep this name</span></button>
+                </div>
+              </div>
               <p class="fine" id="rostersNote"></p>
               <div class="row compact">
                 <div class="txt"><b id="artTitle">Current player photos, team logos and 2026-27 uniforms</b><small>Only on your screen. Online play works either way.</small></div>

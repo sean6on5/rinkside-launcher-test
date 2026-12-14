@@ -804,3 +804,10 @@ h3 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2
 .music-player .txt b { font-size: 15px; }
 .music-player .txt small { display: block; color: var(--ink-3); font-size: 12.5px; }
 .music-row { gap: 10px; border-bottom: 1px solid var(--rule); }
+.music-edit { display: grid; gap: 12px; }
+.music-player.editing { position: static; }
+.music-edit-grid { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 12px; }
+.music-edit-grid.two { grid-template-columns: 1fr 1fr; }
+.music-edit-grid label { display: grid; gap: 6px; align-content: start; font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
+.music-edit-grid label .btn { justify-self: start; }
+.music-edit-grid input[type=range] { width: 100%; }

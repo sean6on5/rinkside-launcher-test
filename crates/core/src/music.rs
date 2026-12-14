@@ -40,10 +40,12 @@ pub struct Slot {
     pub category: String,
     /// When it plays, or what it was on the disc.
     pub description: String,
-    /// The song in it now, as best known ("" when unknown).
+    /// The song in it now: "Title - Artist" (or what's known of it).
     pub song: String,
-    /// The song RinkSide (or the game) has in it, without the player's ("" when unknown).
+    /// RinkSide's song in it, the same way.
     pub base_song: String,
+    /// When it plays, or what to know before replacing it ("" when nothing).
+    pub note: String,
     pub size: u64,
     /// The player put a song of their own in.
     pub changed: bool,
@@ -132,28 +134,30 @@ pub fn list_slots(install: &Path) -> Result<Vec<Slot>, String> {
             let c = catalog.get(i).cloned().unwrap_or(Value::Null);
             let text = |k: &str| c.get(k).and_then(Value::as_str).unwrap_or("").to_string();
             let stock = c.get("stock").and_then(Value::as_u64).unwrap_or(0);
-            let base_size = base.as_ref().and_then(|b| b.get(i)).map(|s| s.1).unwrap_or(stock);
+            let _ = (&base, stock);
             let changed = names.contains_key(&i.to_string());
-            // A song the sound tables know, by size (padded to 16 bytes, or not), or the disc's.
-            let known = |size: u64| {
-                c.get("names")
-                    .and_then(Value::as_object)
-                    .and_then(|m| m.iter().find(|(k, _)| k.parse::<u64>().map(|k| k <= size && size < k + 16).unwrap_or(false)))
-                    .and_then(|(_, v)| v.as_str())
-                    .map(String::from)
-                    .unwrap_or_else(|| if size == stock { text("desc") } else { String::new() })
+            let label = |title: &str, artist: &str| match (title.trim(), artist.trim()) {
+                ("", "") => String::new(),
+                (t, "") => t.to_string(),
+                ("", a) => a.to_string(),
+                (t, a) => format!("{t} - {a}"),
+            };
+            // RinkSide's song, from the sound table.
+            let rinkside = match label(&text("title"), &text("artist")) {
+                l if l.is_empty() => text("desc"),
+                l => l,
             };
             // A song the player put in, a known song by its size, or the disc's.
-            let song = names
-                .get(&i.to_string())
-                .and_then(|n| {
-                    // Its size before the padding to the next 16 bytes.
-                    let put = n.get("size").and_then(Value::as_u64)?;
-                    (put <= size && size < put + 16).then(|| n.get("name"))?
-                })
-                .and_then(Value::as_str)
-                .map(String::from)
-                .unwrap_or_else(|| known(size));
+            let song = match names.get(&i.to_string()) {
+                Some(n) => {
+                    let t = |k: &str| n.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+                    match label(&t("title"), &t("artist")) {
+                        l if l.is_empty() => "A song of your own".to_string(),
+                        l => l,
+                    }
+                }
+                None => rinkside.clone(),
+            };
             Slot {
                 index: i,
                 sound_id: text("id"),
@@ -162,7 +166,8 @@ pub fn list_slots(install: &Path) -> Result<Vec<Slot>, String> {
                     s => s,
                 },
                 description: text("desc"),
-                base_song: known(base_size),
+                base_song: rinkside,
+                note: text("note"),
                 song,
                 size,
                 changed,
@@ -194,8 +199,16 @@ pub fn extract_slot(install: &Path, index: usize, base: bool, out: &Path) -> Res
     std::fs::write(out, data).map_err(|e| e.to_string())
 }
 
-/// What a slot gets: a stream (.sps) and the name to show for it, or None for RinkSide's song.
-pub type Replacement = Option<(Vec<u8>, String)>;
+/// A song the player puts in: the stream (.sps), and its title and artist to show ("" for none).
+#[derive(Clone)]
+pub struct NewSong {
+    pub data: Vec<u8>,
+    pub title: String,
+    pub artist: String,
+}
+
+/// What a slot gets: a new song, or None for RinkSide's.
+pub type Replacement = Option<NewSong>;
 
 /// Writes the "My music" copy with the slots in `changes` replaced (from the
 /// current music); nothing is replaced unless both new files are written.
@@ -219,7 +232,7 @@ pub fn replace_slots(install: &Path, changes: &BTreeMap<usize, Replacement>) -> 
         if i >= now.len() {
             return Err("no such song slot".into());
         }
-        if let Some((data, _)) = r {
+        if let Some(NewSong { data, .. }) = r {
             if data.len() < 16 || data[0] != 0x48 {
                 return Err("that isn't a converted song (.sps)".into());
             }
@@ -241,7 +254,7 @@ pub fn replace_slots(install: &Path, changes: &BTreeMap<usize, Replacement>) -> 
         for (i, &(offset, size)) in now.iter().enumerate() {
             new_offsets.push(pos);
             let data = match changes.get(&i) {
-                Some(Some((data, _))) => data.clone(),
+                Some(Some(song)) => song.data.clone(),
                 Some(None) => {
                     let (o, n) = *disc.get(i).ok_or("RinkSide's music has fewer songs")?;
                     read_at(&base_sbs, o, n)?
@@ -285,8 +298,8 @@ pub fn replace_slots(install: &Path, changes: &BTreeMap<usize, Replacement>) -> 
     let mut names = read_names(install);
     for (i, r) in changes {
         match r {
-            Some((data, name)) => {
-                names.insert(i.to_string(), serde_json::json!({"name": name, "size": data.len()}));
+            Some(song) => {
+                names.insert(i.to_string(), serde_json::json!({"title": song.title, "artist": song.artist, "size": song.data.len()}));
             }
             None => {
                 names.remove(&i.to_string());
@@ -316,6 +329,181 @@ pub fn restore_all(install: &Path) -> Result<(), String> {
         std::fs::remove_dir_all(&dir).map_err(|e| format!("can't remove {}: {e}", dir.display()))?;
     }
     Ok(())
+}
+
+// ------------------------------------------------------------ .wav editing --
+
+/// A PCM .wav: its format and where its samples are.
+struct Wav {
+    channels: u16,
+    rate: u32,
+    bits: u16,
+    float: bool,
+    data_at: u64,
+    data_len: u64,
+}
+
+fn read_wav_header(path: &Path) -> Result<Wav, String> {
+    let bad = || "only plain PCM .wav files can be edited".to_string();
+    let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut head = [0u8; 12];
+    f.read_exact(&mut head).map_err(|_| bad())?;
+    if &head[..4] != b"RIFF" || &head[8..12] != b"WAVE" {
+        return Err(bad());
+    }
+    let (mut fmt, mut pos) = (None, 12u64);
+    loop {
+        let mut ch = [0u8; 8];
+        if f.read_exact(&mut ch).is_err() {
+            return Err(bad());
+        }
+        let len = u32::from_le_bytes(ch[4..8].try_into().unwrap()) as u64;
+        pos += 8;
+        match &ch[..4] {
+            b"fmt " => {
+                let mut b = vec![0u8; len as usize];
+                f.read_exact(&mut b).map_err(|_| bad())?;
+                let tag = u16::from_le_bytes([b[0], b[1]]);
+                let tag = if tag == 0xFFFE && b.len() >= 26 { u16::from_le_bytes([b[24], b[25]]) } else { tag };
+                fmt = Some((tag, u16::from_le_bytes([b[2], b[3]]), u32::from_le_bytes(b[4..8].try_into().unwrap()), u16::from_le_bytes([b[14], b[15]])));
+            }
+            b"data" => {
+                let (tag, channels, rate, bits) = fmt.ok_or_else(bad)?;
+                let float = tag == 3;
+                if !(tag == 1 && matches!(bits, 16 | 24 | 32) || float && bits == 32) || channels == 0 {
+                    return Err(bad());
+                }
+                let file_len = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+                return Ok(Wav { channels, rate, bits, float, data_at: pos, data_len: len.min(file_len.saturating_sub(pos)) });
+            }
+            _ => {}
+        }
+        pos += len + (len & 1);
+        f.seek(SeekFrom::Start(pos)).map_err(|_| bad())?;
+    }
+}
+
+/// Reads the samples of `wav` as -1..1, frame by frame, `each(frame_index, samples)`.
+fn for_each_frame(path: &Path, wav: &Wav, mut each: impl FnMut(u64, &[f32]) -> bool) -> Result<(), String> {
+    let mut f = std::io::BufReader::new(std::fs::File::open(path).map_err(|e| e.to_string())?);
+    f.seek(SeekFrom::Start(wav.data_at)).map_err(|e| e.to_string())?;
+    let width = (wav.bits / 8) as usize;
+    let frame_bytes = width * wav.channels as usize;
+    let frames = wav.data_len / frame_bytes as u64;
+    let mut raw = vec![0u8; frame_bytes * 4096];
+    let mut samples = vec![0f32; wav.channels as usize];
+    let mut i = 0u64;
+    while i < frames {
+        let n = ((frames - i) as usize).min(4096);
+        f.read_exact(&mut raw[..n * frame_bytes]).map_err(|e| e.to_string())?;
+        for fr in raw[..n * frame_bytes].chunks_exact(frame_bytes) {
+            for (c, b) in fr.chunks_exact(width).enumerate() {
+                samples[c] = match (wav.float, width) {
+                    (true, _) => f32::from_le_bytes(b.try_into().unwrap()),
+                    (false, 2) => i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0,
+                    (false, 3) => (i32::from_le_bytes([0, b[0], b[1], b[2]]) >> 8) as f32 / 8_388_608.0,
+                    _ => i32::from_le_bytes(b.try_into().unwrap()) as f32 / 2_147_483_648.0,
+                };
+            }
+            if !each(i, &samples) {
+                return Ok(());
+            }
+            i += 1;
+        }
+    }
+    Ok(())
+}
+
+/// How long a .wav is and how loud: (seconds, loudness as RMS dBFS, peak dBFS).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+pub struct Loudness {
+    pub seconds: f64,
+    pub rms_db: f64,
+    pub peak_db: f64,
+}
+
+fn db(x: f64) -> f64 {
+    if x <= 1e-9 { -120.0 } else { 20.0 * x.log10() }
+}
+
+pub fn measure_wav(path: &Path) -> Result<Loudness, String> {
+    let wav = read_wav_header(path)?;
+    let (mut sum, mut n, mut peak, mut frames) = (0f64, 0u64, 0f32, 0u64);
+    for_each_frame(path, &wav, |_, s| {
+        for &v in s {
+            sum += (v as f64) * (v as f64);
+            peak = peak.max(v.abs());
+        }
+        n += s.len() as u64;
+        frames += 1;
+        true
+    })?;
+    Ok(Loudness {
+        seconds: frames as f64 / wav.rate as f64,
+        rms_db: db(if n == 0 { 0.0 } else { (sum / n as f64).sqrt() }),
+        peak_db: db(peak as f64),
+    })
+}
+
+/// Writes `input` from `start` to `end` seconds (`end` 0: to its end), `gain_db` louder,
+/// as 16-bit PCM, with short fades where it was cut so it doesn't click.
+pub fn edit_wav(input: &Path, out: &Path, start: f64, end: f64, gain_db: f64) -> Result<(), String> {
+    let wav = read_wav_header(input)?;
+    let rate = wav.rate as f64;
+    let total = wav.data_len / ((wav.bits / 8) as u64 * wav.channels as u64);
+    let first = ((start.max(0.0) * rate) as u64).min(total);
+    let last = if end > 0.0 { ((end * rate) as u64).clamp(first, total) } else { total };
+    let gain = 10f64.powf(gain_db / 20.0) as f32;
+    let fade = (rate * 0.02) as u64; // 20 ms
+    let frames = last - first;
+    let bytes = frames * 2 * wav.channels as u64;
+    if bytes > u32::MAX as u64 - 64 {
+        return Err("that song is too long".into());
+    }
+    let mut w = std::io::BufWriter::new(std::fs::File::create(out).map_err(|e| e.to_string())?);
+    let mut head = Vec::with_capacity(44);
+    head.extend_from_slice(b"RIFF");
+    head.extend_from_slice(&(36 + bytes as u32).to_le_bytes());
+    head.extend_from_slice(b"WAVEfmt ");
+    head.extend_from_slice(&16u32.to_le_bytes());
+    head.extend_from_slice(&1u16.to_le_bytes());
+    head.extend_from_slice(&wav.channels.to_le_bytes());
+    head.extend_from_slice(&wav.rate.to_le_bytes());
+    head.extend_from_slice(&(wav.rate * 2 * wav.channels as u32).to_le_bytes());
+    head.extend_from_slice(&(2 * wav.channels).to_le_bytes());
+    head.extend_from_slice(&16u16.to_le_bytes());
+    head.extend_from_slice(b"data");
+    head.extend_from_slice(&(bytes as u32).to_le_bytes());
+    w.write_all(&head).map_err(|e| e.to_string())?;
+    let mut err = None;
+    for_each_frame(input, &wav, |i, s| {
+        if i < first {
+            return true;
+        }
+        if i >= last {
+            return false;
+        }
+        let k = i - first;
+        let edge = if first > 0 && k < fade {
+            k as f32 / fade as f32
+        } else if last < total && last - i <= fade {
+            (last - i) as f32 / fade as f32
+        } else {
+            1.0
+        };
+        for &v in s {
+            let x = (v * gain * edge).clamp(-1.0, 1.0);
+            if let Err(e) = w.write_all(&((x * 32767.0) as i16).to_le_bytes()) {
+                err = Some(e.to_string());
+                return false;
+            }
+        }
+        true
+    })?;
+    if let Some(e) = err {
+        return Err(e);
+    }
+    w.flush().map_err(|e| e.to_string())
 }
 
 /// Converts a .wav to a game stream (.sps) with EA's Sound eXchange, with the
@@ -432,7 +620,7 @@ mod tests {
         assert_eq!(before.iter().map(|s| s.size).collect::<Vec<_>>(), [32, 48, 20]);
 
         let mut changes = BTreeMap::new();
-        changes.insert(1, Some((song(9, 70), "New song".to_string())));
+        changes.insert(1, Some(NewSong { data: song(9, 70), title: "New song".into(), artist: String::new() }));
         replace_slots(&dir, &changes).unwrap();
         let after = list_slots(&dir).unwrap();
         assert_eq!(after.iter().map(|s| s.size).collect::<Vec<_>>(), [32, 80, 20]);
@@ -460,7 +648,41 @@ mod tests {
         restore_all(&dir).unwrap();
         assert!(!work_dir(&dir).exists());
         assert_eq!(list_slots(&dir).unwrap().iter().map(|s| s.size).collect::<Vec<_>>(), [32, 48, 20]);
-        assert!(replace_slots(&dir, &[(0, Some((b"nope".to_vec(), String::new())))].into_iter().collect()).is_err());
+        assert!(replace_slots(&dir, &[(0, Some(NewSong { data: b"nope".to_vec(), title: String::new(), artist: String::new() }))].into_iter().collect()).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn trims_and_turns_up_a_wav() {
+        let dir = std::env::temp_dir().join(format!("rinkside-wav-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // 2 s of stereo float at 1000 Hz, steady 0.25.
+        let n = 2000u32;
+        let mut w = b"RIFF".to_vec();
+        w.extend((36 + n * 8).to_le_bytes());
+        w.extend(b"WAVEfmt ");
+        w.extend(16u32.to_le_bytes());
+        w.extend(3u16.to_le_bytes());
+        w.extend(2u16.to_le_bytes());
+        w.extend(1000u32.to_le_bytes());
+        w.extend(8000u32.to_le_bytes());
+        w.extend(8u16.to_le_bytes());
+        w.extend(32u16.to_le_bytes());
+        w.extend(b"data");
+        w.extend((n * 8).to_le_bytes());
+        for _ in 0..n * 2 {
+            w.extend(0.25f32.to_le_bytes());
+        }
+        let src = dir.join("a.wav");
+        std::fs::write(&src, w).unwrap();
+        let l = measure_wav(&src).unwrap();
+        assert!((l.seconds - 2.0).abs() < 1e-9 && (l.rms_db + 12.04).abs() < 0.01);
+        let out = dir.join("b.wav");
+        edit_wav(&src, &out, 0.5, 1.5, 6.0206).unwrap();
+        let m = measure_wav(&out).unwrap();
+        assert!((m.seconds - 1.0).abs() < 1e-9);
+        assert!((m.peak_db + 6.02).abs() < 0.01, "{m:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
 }

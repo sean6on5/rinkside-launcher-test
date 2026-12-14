@@ -4,2170 +4,2389 @@
 "id": "0000027A",
 "cat": "Menu Music",
 "desc": "One & Only - Kenneth Aaron Harris",
-"stock": 3529552,
-"names": {
-"7445316": "Acquiesce - Oasis",
-"6663564": "Ole - Bouncing Souls"
-}
+"title": "Olé",
+"artist": "Bouncing Souls",
+"note": "",
+"stock": 3529552
 },
 {
 "i": 1,
 "id": "0000027E",
 "cat": "Menu Music",
 "desc": "Wolves (Take You) - Wilding",
-"stock": 3680320,
-"names": {
-"8508508": "Shoot to Thrill - AC DC",
-"5749844": "Harlem - New Politics"
-}
+"title": "Harlem",
+"artist": "New Politics",
+"note": "",
+"stock": 3680320
 },
 {
 "i": 2,
 "id": "00000280",
 "cat": "Menu Music",
 "desc": "It's Good - Ethel & The Cordtones",
-"stock": 3417488,
-"names": {
-"6130520": "Night Fever - The Bee Gees",
-"2818392": "NHL 94 Theme - EA Sports"
-}
+"title": "NHL '94 Theme",
+"artist": "EA Sports",
+"note": "",
+"stock": 3417488
 },
 {
 "i": 3,
 "id": "00000287",
 "cat": "Menu Music",
 "desc": "Hallelujah  - Panic @ The Disco",
-"stock": 2856560,
-"names": {
-"6165964": "Three Pistols - The Tragically Hip",
-"8664908": "Don't Bring Me Down - ELO"
-}
+"title": "Don't Bring Me Down",
+"artist": "Electric Light Orchestra",
+"note": "",
+"stock": 2856560
 },
 {
 "i": 4,
 "id": "000003BD",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - Coyotes",
-"stock": 1459088,
-"names": {}
+"desc": "Team Goal Music -  PHX",
+"title": "Howlin' for You",
+"artist": "The Black Keys",
+"note": "Replacement not recommended, tied to Arizona Coyotes.",
+"stock": 1459088
 },
 {
 "i": 5,
 "id": "000003DB",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - Rangers",
-"stock": 710096,
-"names": {}
+"desc": "Team Goal Music - NYR",
+"title": "Slapshot",
+"artist": "Bad Apple",
+"note": "Replacement not recommended, tied to New York Rangers.",
+"stock": 710096
 },
 {
 "i": 6,
 "id": "000003DC",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - Let's Go Devils",
-"stock": 1148320,
-"names": {}
+"desc": "Team Goal Music - NJD",
+"title": "Let's Go Devils",
+"artist": "Unknown",
+"note": "Replacement not recommended, tied to New Jersey Devils.",
+"stock": 1148320
 },
 {
 "i": 7,
 "id": "000003DD",
 "cat": "Menu Music",
 "desc": "West End Kids - New Politics",
-"stock": 6008768,
-"names": {
-"7001268": "Burning Down The House - Talking Heads",
-"9356316": "Warriors of Time - Black Tide"
-}
+"title": "Warriors of Time",
+"artist": "Black Tide",
+"note": "",
+"stock": 6008768
 },
 {
 "i": 8,
 "id": "000003DE",
 "cat": "Menu Music",
 "desc": "Wolves (Take You) - Wilding",
-"stock": 5379904,
-"names": {
-"8508508": "Shoot to Thrill - AC DC",
-"5749844": "Harlem - New Politics"
-}
+"title": "Harlem",
+"artist": "New Politics",
+"note": "",
+"stock": 5379904
 },
 {
 "i": 9,
 "id": "000003DF",
 "cat": "Menu Music",
 "desc": "You & Me - Skrux",
-"stock": 5802736,
-"names": {
-"6180484": "Heroes - David Bowie",
-"6830316": "Heroes - David Bowie"
-}
+"title": "Heroes",
+"artist": "David Bowie",
+"note": "",
+"stock": 5802736
 },
 {
 "i": 10,
 "id": "000003E0",
 "cat": "Away Goal Music",
-"desc": "? - Only instance in game, plays in loading",
-"stock": 4731088,
-"names": {
-"4066740": "Immigrant Song - Led Zeppelin"
-}
+"desc": "Goal Against",
+"title": "Immigrant Song",
+"artist": "Led Zeppelin",
+"note": "Plays randomly when away team scores.",
+"stock": 4731088
 },
 {
 "i": 11,
 "id": "000003E1",
 "cat": "Away Goal Music",
-"desc": "60 Sec Snippet: Breaking Up My Bones",
-"stock": 1187856,
-"names": {
-"1215068": "Won't Back Down - Tom Petty"
-}
+"desc": "Goal Against",
+"title": "I Won't Back Down",
+"artist": "Tom Petty",
+"note": "Plays randomly when away team scores.",
+"stock": 1187856
 },
 {
 "i": 12,
 "id": "000003E2",
 "cat": "Away Goal Music",
-"desc": "60 Sec Snippet: KIDS",
-"stock": 1200528,
-"names": {
-"1861152": "The Business - Tiesto"
-}
+"desc": "Goal Against",
+"title": "The Business",
+"artist": "Tiësto",
+"note": "Plays randomly when away team scores.",
+"stock": 1200528
 },
 {
 "i": 13,
 "id": "00000288",
 "cat": "Menu Music",
 "desc": "Help Our Souls - NIHILS",
-"stock": 4824128,
-"names": {
-"6932752": "Everybody Wants to Rule The World - TFF",
-"5419948": "Howlin' For You - The Black Keys"
-}
+"title": "Howlin' for You",
+"artist": "The Black Keys",
+"note": "",
+"stock": 4824128
 },
 {
 "i": 14,
 "id": "00000289",
 "cat": "Menu Music",
 "desc": "Breaking Our My Bones - Vinyl Theatre",
-"stock": 3465536,
-"names": {
-"6945224": "Living In The World Today - GZA",
-"6942820": "Young & Wild - The Strumbellas"
-}
+"title": "Young & Wild",
+"artist": "The Strumbellas",
+"note": "",
+"stock": 3465536
 },
 {
 "i": 15,
 "id": "0000028A",
 "cat": "Menu Music",
 "desc": "Kids - FRENSHIP",
-"stock": 5381872,
-"names": {
-"5588736": "Paper Planes - MIA",
-"8076776": "Time to Pretend - MGMT"
-}
+"title": "Time to Pretend",
+"artist": "MGMT",
+"note": "",
+"stock": 5381872
 },
 {
 "i": 16,
 "id": "0000028F",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 111616,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 111616
 },
 {
 "i": 17,
 "id": "00000290",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 126208,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 126208
 },
 {
 "i": 18,
 "id": "00000291",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 143248,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 143248
 },
 {
 "i": 19,
 "id": "00000292",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 145136,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 145136
 },
 {
 "i": 20,
 "id": "000003C0",
-"cat": "Team Goal Music",
-"desc": "Arena Goal Music - Woohoo",
-"stock": 415696,
-"names": {
-"1508820": "Rock & Roll Part II - Gary Glitter"
-}
+"cat": "Shared Goal Music",
+"desc": "Shared Goal Music",
+"title": "Rock and Roll (Part 2)",
+"artist": "Gary Glitter",
+"note": "Plays randomly when home team scores.",
+"stock": 415696
 },
 {
 "i": 21,
 "id": "000003C1",
-"cat": "Team Goal Music",
-"desc": "Arena Goal Music - Goal Yell, Woaaah",
-"stock": 643136,
-"names": {
-"1508820": "Rock & Roll Part II - Gary Glitter"
-}
+"cat": "Shared Goal Music",
+"desc": "Shared Goal Music",
+"title": "Rock and Roll (Part 2)",
+"artist": "Gary Glitter",
+"note": "Plays randomly when home team scores.",
+"stock": 643136
 },
 {
 "i": 22,
 "id": "000003C2",
-"cat": "Team Goal Music",
-"desc": "Arena Goal Music - Ooo na na na yeah",
-"stock": 428608,
-"names": {
-"1508820": "Rock & Roll Part II - Gary Glitter"
-}
+"cat": "Shared Goal Music",
+"desc": "Shared Goal Music",
+"title": "Rock and Roll (Part 2)",
+"artist": "Gary Glitter",
+"note": "Plays randomly when home team scores.",
+"stock": 428608
 },
 {
 "i": 23,
 "id": "000003E3",
 "cat": "Away Goal Music",
-"desc": "60 Sec Snippet: Lose Myself",
-"stock": 1072160,
-"names": {
-"2020320": "Kickstart My Heart - Motley Crue"
-}
+"desc": "Goal Against",
+"title": "Kickstart My Heart",
+"artist": "Mötley Crüe",
+"note": "Plays randomly when away team scores.",
+"stock": 1072160
 },
 {
 "i": 24,
 "id": "00000293",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 118704,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 118704
 },
 {
 "i": 25,
 "id": "00000294",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 97536,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 97536
 },
 {
 "i": 26,
 "id": "00000295",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 89744,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 89744
 },
 {
 "i": 27,
 "id": "00000296",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 132384,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 132384
 },
 {
 "i": 28,
 "id": "00000297",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 129472,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 129472
 },
 {
 "i": 29,
 "id": "00000298",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 145536,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 145536
 },
 {
 "i": 30,
 "id": "00000299",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 95776,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 95776
 },
 {
 "i": 31,
 "id": "0000029A",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 100016,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 100016
 },
 {
 "i": 32,
 "id": "0000029B",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 93936,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 93936
 },
 {
 "i": 33,
 "id": "0000029C",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 115872,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 115872
 },
 {
 "i": 34,
 "id": "0000029D",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 128640,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 128640
 },
 {
 "i": 35,
 "id": "0000029E",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 141776,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 141776
 },
 {
 "i": 36,
 "id": "0000029F",
 "cat": "Away Goal Music",
 "desc": "Arena Music - Rock (Generic)",
-"stock": 861040,
-"names": {
-"1179072": "We Will Rock You - Queen"
-}
+"title": "We Will Rock You",
+"artist": "Queen",
+"note": "Plays randomly when away team scores.",
+"stock": 861040
 },
 {
 "i": 37,
 "id": "000002A0",
 "cat": "Away Goal Music",
 "desc": "Arena Music - Rock (Generic)",
-"stock": 720416,
-"names": {
-"954008": "Paranoid - Black Sabbath"
-}
+"title": "Paranoid",
+"artist": "Black Sabbath",
+"note": "Plays randomly when away team scores.",
+"stock": 720416
 },
 {
 "i": 38,
 "id": "000002A5",
 "cat": "Away Goal Music",
 "desc": "Arena Music - Rock (Generic)",
-"stock": 975760,
-"names": {
-"1310164": "Say It Ain't So - Weezer"
-}
+"title": "Say It Ain't So",
+"artist": "Weezer",
+"note": "Plays randomly when away team scores.",
+"stock": 975760
 },
 {
 "i": 39,
 "id": "000002A6",
 "cat": "Away Goal Music",
 "desc": "Arena Music - Rock (Generic)",
-"stock": 820512,
-"names": {
-"1104324": "Start Me Up - Rolling Stones"
-}
+"title": "Start Me Up",
+"artist": "The Rolling Stones",
+"note": "Plays randomly when away team scores.",
+"stock": 820512
 },
 {
 "i": 40,
 "id": "000002A7",
-"cat": "General Arena Music",
-"desc": "Arena Music - EDM (Generic)",
-"stock": 1363968,
-"names": {
-"1109568": "Rock That Body - Black Eyed Peas"
-}
+"cat": "Team Goal Music",
+"desc": "Team Goal Music - PHI",
+"title": "Rock That Body",
+"artist": "The Black Eyed Peas",
+"note": "Replacement not recommended, tied to Philadelphia Flyers.",
+"stock": 1363968
 },
 {
 "i": 41,
 "id": "000002A9",
-"cat": "Shared Goal Music",
-"desc": "Arena Music - Rock (Generic)",
-"stock": 1014416,
-"names": {
-"1560048": "Song 2 - Blur"
-}
+"cat": "Team Goal Music",
+"desc": "Team Goal Music - OTT",
+"title": "Song 2",
+"artist": "Blur",
+"note": "Replacement not recommended, tied to Ottawa Senators.",
+"stock": 1014416
 },
 {
 "i": 42,
 "id": "000003C3",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - Allez Montreal",
-"stock": 1078720,
-"names": {}
+"desc": "Team Goal Music - MTL",
+"title": "Le But",
+"artist": "Loco Locass",
+"note": "Replacement not recommended, tied to Montreal Canadiens.",
+"stock": 1078720
 },
 {
 "i": 43,
 "id": "000003C4",
-"cat": "Team Goal Music",
-"desc": "Arena Goal Music - ?",
-"stock": 1337648,
-"names": {
-"1508820": "Rock & Roll Part II - Gary Glitter"
-}
+"cat": "Shared Goal Music",
+"desc": "Shared Goal Music",
+"title": "Rock and Roll (Part 2)",
+"artist": "Gary Glitter",
+"note": "Plays randomly when home team scores.",
+"stock": 1337648
 },
 {
 "i": 44,
 "id": "000003E4",
 "cat": "Away Goal Music",
-"desc": "60 Sec Snippet: One & Only",
-"stock": 1152384,
-"names": {
-"1982792": "Lose Yourself - Eminem"
-}
+"desc": "Goal Against",
+"title": "Lose Yourself",
+"artist": "Eminem",
+"note": "Plays randomly when away team scores.",
+"stock": 1152384
 },
 {
 "i": 45,
 "id": "000003E5",
 "cat": "Away Goal Music",
-"desc": "60 Sec Snippet: Wolves",
-"stock": 1126512,
-"names": {
-"3179912": "Battle Without Honor or Humanity - Otei"
-}
+"desc": "Goal Against",
+"title": "Battle Without Honor or Humanity",
+"artist": "Tomoyasu Hotei",
+"note": "Plays randomly when away team scores.",
+"stock": 1126512
 },
 {
 "i": 46,
 "id": "000003E6",
 "cat": "General Arena Music",
 "desc": "60 Sec Snippet: You & Me",
-"stock": 1187760,
-"names": {
-"1790124": "Sandstorm - Darude"
-}
+"title": "Sandstorm",
+"artist": "Darude",
+"note": "",
+"stock": 1187760
 },
 {
 "i": 47,
 "id": "000003E7",
 "cat": "Shared Goal Music",
-"desc": "60 Sec Snippet: Breaking Up My Bones",
-"stock": 1226672,
-"names": {
-"1951408": "Shout - The Isley Brothers"
-}
+"desc": "Shared Goal Music",
+"title": "Shout",
+"artist": "The Isley Brothers",
+"note": "Plays randomly when home team scores.",
+"stock": 1226672
 },
 {
 "i": 48,
 "id": "000003E8",
 "cat": "Shared Goal Music",
-"desc": "60 Sec Snippet: Help Our Souls",
-"stock": 1189168,
-"names": {
-"1757664": "Get Down Tonight - KC & The Sunshine Band"
-}
+"desc": "Shared Goal Music",
+"title": "Get Down Tonight",
+"artist": "KC and the Sunshine Band",
+"note": "Plays randomly when home team scores.",
+"stock": 1189168
 },
 {
 "i": 49,
 "id": "000002AF",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - Chelsea Dagger",
-"stock": 969344,
-"names": {}
+"desc": "Team Goal Music - CHI",
+"title": "Chelsea Dagger",
+"artist": "The Fratellis",
+"note": "Replacement not recommended, tied to Chicago Blackhawks.",
+"stock": 969344
 },
 {
 "i": 50,
 "id": "000002B0",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - Crowd Chant",
-"stock": 991312,
-"names": {}
+"desc": "Team Goal Music - MIN, NYI",
+"title": "Crowd Chant",
+"artist": "Joe Satriani",
+"note": "Replacement not recommended, likely tied to Minnesota Wild or New York Islanders.",
+"stock": 991312
 },
 {
 "i": 51,
 "id": "000002B1",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - Crowd Chant",
-"stock": 991312,
-"names": {}
+"desc": "Team Goal Music - MIN, NYI",
+"title": "Crowd Chant",
+"artist": "Joe Satriani",
+"note": "Replacement not recommended, likely tied to Minnesota Wild or New York Islanders.",
+"stock": 991312
 },
 {
 "i": 52,
 "id": "000002B3",
 "cat": "Shared Goal Music",
-"desc": "60 Sec Snippet: Hallelejuah",
-"stock": 1078128,
-"names": {
-"1875864": "One More Time - Daft Punk"
-}
+"desc": "Shared Goal Music",
+"title": "One More Time",
+"artist": "Daft Punk",
+"note": "Plays randomly when home team scores.",
+"stock": 1078128
 },
 {
 "i": 53,
 "id": "000002B5",
 "cat": "General Arena Music",
 "desc": "60 Sec Snippet: Hey Yeah (Rev Theory)",
-"stock": 1158960,
-"names": {
-"2422524": "Narcos - Timmy Trumpet"
-}
+"title": "Narco",
+"artist": "Blasterjaxx & Timmy Trumpet",
+"note": "",
+"stock": 1158960
 },
 {
 "i": 54,
 "id": "000002B6",
 "cat": "Menu Music",
 "desc": "Breaking Our My Bones - Vinyl Theatre",
-"stock": 5250016,
-"names": {
-"6945224": "Living In The World Today - GZA",
-"6942820": "Young & Wild - The Strumbellas"
-}
+"title": "Young & Wild",
+"artist": "The Strumbellas",
+"note": "",
+"stock": 5250016
 },
 {
 "i": 55,
 "id": "000002BC",
 "cat": "Menu Music",
 "desc": "Hallelujah  - Panic @ The Disco",
-"stock": 4359760,
-"names": {
-"6165964": "Three Pistols - The Tragically Hip",
-"8664908": "Don't Bring Me Down - ELO"
-}
+"title": "Don't Bring Me Down",
+"artist": "Electric Light Orchestra",
+"note": "",
+"stock": 4359760
 },
 {
 "i": 56,
 "id": "000003C7",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - Bro Hymm",
-"stock": 752016,
-"names": {}
+"desc": "Team Goal Music - ANA",
+"title": "Bro Hymm",
+"artist": "Pennywise",
+"note": "Replacement not recommended, tied to Anaheim Ducks.",
+"stock": 752016
 },
 {
 "i": 57,
 "id": "000003C8",
-"cat": "Team Goal Music",
-"desc": "Arena Goal Music - Hey! Hey!",
-"stock": 1119824,
-"names": {}
+"cat": "Shared Goal Music",
+"desc": "Shared Goal Music",
+"title": "",
+"artist": "",
+"note": "Generic \"Hey\" chant",
+"stock": 1119824
 },
 {
 "i": 58,
 "id": "000003D8",
 "cat": "Intro Music",
-"desc": "Intro - West End Kids ?",
-"stock": 1736784,
-"names": {
-"2381772": "Enter Sandman - Metallica"
-}
+"desc": "Arena Entrance",
+"title": "Enter Sandman",
+"artist": "Metallica",
+"note": "Plays randomly when home team enters arena.",
+"stock": 1736784
 },
 {
 "i": 59,
 "id": "000003D9",
 "cat": "Intro Music",
-"desc": "Intro - Wolves",
-"stock": 1830688,
-"names": {
-"2940528": "Eminence Front - The Who"
-}
+"desc": "Arena Entrance",
+"title": "Eminence Front",
+"artist": "The Who",
+"note": "Plays randomly when home team enters arena.",
+"stock": 1830688
 },
 {
 "i": 60,
 "id": "000003DA",
 "cat": "Intro Music",
-"desc": "Intro - You & Me",
-"stock": 1569888,
-"names": {
-"3006652": "The Boys are Back - Dropkick Murphys"
-}
+"desc": "Arena Entrance",
+"title": "The Boys Are Back",
+"artist": "Dropkick Murphys",
+"note": "Plays randomly when home team enters arena.",
+"stock": 1569888
 },
 {
 "i": 61,
 "id": "000003E9",
 "cat": "Shared Goal Music",
-"desc": "60 Sec Snippet: It's Good",
-"stock": 1235904,
-"names": {
-"1536268": "Burn It To The Ground - Nickelback"
-}
+"desc": "Shared Goal Music",
+"title": "Burn It to the Ground",
+"artist": "Nickelback",
+"note": "Plays randomly when away team scores.",
+"stock": 1235904
 },
 {
 "i": 62,
 "id": "000003EA",
 "cat": "Shared Goal Music",
-"desc": "60 Sec Snippet: KIDS",
-"stock": 1177968,
-"names": {
-"2112984": "Live is Life - Opus"
-}
+"desc": "Shared Goal Music",
+"title": "Live Is Life",
+"artist": "Opus",
+"note": "Plays randomly when home team scores.",
+"stock": 1177968
 },
 {
 "i": 63,
 "id": "000003EB",
 "cat": "Shared Goal Music",
-"desc": "60 Sec Snippet: Lose Myself",
-"stock": 1155296,
-"names": {
-"1284064": "Panama - Van Halen"
-}
+"desc": "Shared Goal Music",
+"title": "Panama",
+"artist": "Van Halen",
+"note": "Plays randomly when home team scores.",
+"stock": 1155296
 },
 {
 "i": 64,
 "id": "000003EC",
 "cat": "Shared Goal Music",
-"desc": "60 Sec Snippet: West End Kids",
-"stock": 1146768,
-"names": {
-"1560048": "Song 2 - Blur"
-}
+"desc": "Shared Goal Music",
+"title": "Song 2",
+"artist": "Blur",
+"note": "Plays randomly when home team scores.",
+"stock": 1146768
 },
 {
 "i": 65,
 "id": "000002BD",
 "cat": "Menu Music",
 "desc": "Help Our Souls - NIHILS",
-"stock": 5863168,
-"names": {
-"6932752": "Everybody Wants to Rule The World - TFF",
-"5419948": "Howlin' For You - The Black Keys"
-}
+"title": "Howlin' for You",
+"artist": "The Black Keys",
+"note": "",
+"stock": 5863168
 },
 {
 "i": 66,
 "id": "000002BE",
 "cat": "Menu Music",
 "desc": "It's Good - Ethel & The Cordtones",
-"stock": 4610288,
-"names": {
-"6130520": "Night Fever - The Bee Gees",
-"2818392": "NHL 94 Theme - EA Sports"
-}
+"title": "NHL '94 Theme",
+"artist": "EA Sports",
+"note": "",
+"stock": 4610288
 },
 {
 "i": 67,
 "id": "000002BF",
 "cat": "Menu Music",
 "desc": "Kids - FRENSHIP",
-"stock": 7855120,
-"names": {
-"5588736": "Paper Planes - MIA",
-"8076776": "Time to Pretend - MGMT"
-}
+"title": "Time to Pretend",
+"artist": "MGMT",
+"note": "",
+"stock": 7855120
 },
 {
 "i": 68,
 "id": "000002C2",
 "cat": "Menu Music",
 "desc": "Lose Myself - Seven Lions",
-"stock": 6456336,
-"names": {
-"3007936": "Village Green - The Kinks",
-"7774436": "Sweetness - Jimmy Eat World"
-}
+"title": "Sweetness",
+"artist": "Jimmy Eat World",
+"note": "",
+"stock": 6456336
 },
 {
 "i": 69,
 "id": "000002C4",
 "cat": "Menu Music",
 "desc": "One & Only - Kenneth Aaron Harris",
-"stock": 4324640,
-"names": {
-"7445316": "Acquiesce - Oasis",
-"6663564": "Ole - Bouncing Souls"
-}
+"title": "Olé",
+"artist": "Bouncing Souls",
+"note": "",
+"stock": 4324640
 },
 {
 "i": 70,
 "id": "000002C7",
 "cat": "Menu Music",
 "desc": "Breaking Our My Bones - Vinyl Theatre",
-"stock": 5250016,
-"names": {
-"6945224": "Living In The World Today - GZA",
-"6942820": "Young & Wild - The Strumbellas"
-}
+"title": "Young & Wild",
+"artist": "The Strumbellas",
+"note": "",
+"stock": 5250016
 },
 {
 "i": 71,
 "id": "000003C9",
 "cat": "Shared Goal Music",
-"desc": "60 Sec Snippet: On Fire",
-"stock": 1320784,
-"names": {
-"1508820": "Rock & Roll Part II - Gary Glitter"
-}
+"desc": "Shared Goal Music",
+"title": "Rock and Roll (Part 2)",
+"artist": "Gary Glitter",
+"note": "Plays randomly when home team scores.",
+"stock": 1320784
 },
 {
 "i": 72,
 "id": "000003CA",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - Saints Go Marching In",
-"stock": 610016,
-"names": {}
+"desc": "Team Goal Music - STL",
+"title": "When The Saints Go Marching In",
+"artist": "Made famous by Louis Armstrong",
+"note": "",
+"stock": 610016
 },
 {
 "i": 73,
 "id": "000002CC",
 "cat": "Menu Music",
 "desc": "Hallelujah  - Panic @ The Disco",
-"stock": 4359760,
-"names": {
-"6165964": "Three Pistols - The Tragically Hip",
-"8664908": "Don't Bring Me Down - ELO"
-}
+"title": "Don't Bring Me Down",
+"artist": "Electric Light Orchestra",
+"note": "",
+"stock": 4359760
 },
 {
 "i": 74,
 "id": "000002CD",
 "cat": "Menu Music",
 "desc": "Help Our Souls - NIHILS",
-"stock": 5863168,
-"names": {
-"6932752": "Everybody Wantm tg Rule Tar World - TFF",
-"5419948": "Howlin' For You - The Black Keys"
-}
+"title": "Howlin' for You",
+"artist": "The Black Keys",
+"note": "",
+"stock": 5863168
 },
 {
 "i": 75,
 "id": "000002CE",
 "cat": "Menu Music",
 "desc": "It's Good - Ethel & The Cordtones",
-"stock": 4610288,
-"names": {
-"6130520": "Night Fever - The Bee Gees",
-"2818392": "NHL 94 Theme - EA Sports"
-}
+"title": "NHL '94 Theme",
+"artist": "EA Sports",
+"note": "",
+"stock": 4610288
 },
 {
 "i": 76,
 "id": "000002CF",
 "cat": "Menu Music",
 "desc": "Kids - FRENSHIP",
-"stock": 7855120,
-"names": {
-"5588736": "Paper Planes - MIA",
-"8076776": "Time to Pretend - MGMT"
-}
+"title": "Time to Pretend",
+"artist": "MGMT",
+"note": "",
+"stock": 7855120
 },
 {
 "i": 77,
 "id": "000002D1",
 "cat": "Menu Music",
 "desc": "Lose Myself - Seven Lions",
-"stock": 6456336,
-"names": {
-"3007936": "Village Green - The Kinks",
-"7774436": "Sweetness - Jimmy Eat World"
-}
+"title": "Sweetness",
+"artist": "Jimmy Eat World",
+"note": "",
+"stock": 6456336
 },
 {
 "i": 78,
 "id": "000002D2",
 "cat": "Menu Music",
 "desc": "One & Only - Kenneth Aaron Harris",
-"stock": 4324640,
-"names": {
-"7445316": "Acquiesce - Oasis",
-"6663564": "Ole - Bouncing Souls"
-}
+"title": "Olé",
+"artist": "Bouncing Souls",
+"note": "",
+"stock": 4324640
 },
 {
 "i": 79,
 "id": "000002D6",
 "cat": "Menu Music",
 "desc": "West End Kids - New Politics",
-"stock": 6008768,
-"names": {
-"7001268": "Burning Down The House - Talking Heads",
-"9356316": "Warriors of Time - Black Tide"
-}
+"title": "Warriors of Time",
+"artist": "Black Tide",
+"note": "",
+"stock": 6008768
 },
 {
 "i": 80,
 "id": "000002D8",
 "cat": "Menu Music",
 "desc": "Wolves (Take You) - Wilding",
-"stock": 5379904,
-"names": {
-"8508508": "Shoot to Thrill - AC DC",
-"5749844": "Harlem - New Politics"
-}
+"title": "Harlem",
+"artist": "New Politics",
+"note": "",
+"stock": 5379904
 },
 {
 "i": 81,
 "id": "000002D9",
 "cat": "Menu Music",
 "desc": "You & Me - Skrux",
-"stock": 5802736,
-"names": {
-"6180484": "Heroes - David Bowie",
-"6830316": "Heroes - David Bowie"
-}
+"title": "Heroes",
+"artist": "David Bowie",
+"note": "",
+"stock": 5802736
 },
 {
 "i": 82,
 "id": "000002DD",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 395504,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 395504
 },
 {
 "i": 83,
 "id": "000002DE",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 318224,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 318224
 },
 {
 "i": 84,
 "id": "000002DF",
 "cat": "Anthems",
 "desc": "National Anthems (Canada)",
-"stock": 384544,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 384544
 },
 {
 "i": 85,
 "id": "000002E0",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 318048,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 318048
 },
 {
 "i": 86,
 "id": "000002E1",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 371392,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 371392
 },
 {
 "i": 87,
 "id": "000002E2",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 353472,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 353472
 },
 {
 "i": 88,
 "id": "000002E3",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 336976,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 336976
 },
 {
 "i": 89,
 "id": "000002E4",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 358224,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 358224
 },
 {
 "i": 90,
 "id": "000002E5",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 333984,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 333984
 },
 {
 "i": 91,
 "id": "000003CD",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - The Whip",
-"stock": 750256,
-"names": {}
+"desc": "Team Goal Music - COL, CBJ, TOR",
+"title": "The Whip",
+"artist": "Locksley",
+"note": "Replacement not recomended, likely tied to Colorado Avalanche, Columbus Blue Jackets, or Toronto Maple Leafs.",
+"stock": 750256
 },
 {
 "i": 92,
 "id": "000003CE",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - The Whip",
-"stock": 750256,
-"names": {}
+"desc": "Team Goal Music - COL, CBJ, TOR",
+"title": "The Whip",
+"artist": "Locksley",
+"note": "Replacement not recomended, likely tied to Colorado Avalanche, Columbus Blue Jackets, or Toronto Maple Leafs.",
+"stock": 750256
 },
 {
 "i": 93,
 "id": "000003CF",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - The Whip",
-"stock": 750256,
-"names": {}
+"desc": "Team Goal Music - COL, CBJ, TOR",
+"title": "The Whip",
+"artist": "Locksley",
+"note": "Replacement not recomended, likely tied to Colorado Avalanche, Columbus Blue Jackets, or Toronto Maple Leafs.",
+"stock": 750256
 },
 {
 "i": 94,
 "id": "000003D1",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - Kernkraft 400",
-"stock": 995120,
-"names": {}
+"desc": "Team Goal Music - BOS",
+"title": "Kernkraft 400",
+"artist": "Zombie Nation",
+"note": "Replacement not recomended, likely tied to Boston Bruins.",
+"stock": 995120
 },
 {
 "i": 95,
 "id": "000003D2",
 "cat": "Team Goal Music",
-"desc": "Arena Goal Music - Kernkraft 400",
-"stock": 995120,
-"names": {}
+"desc": "Team Goal Music - BOS",
+"title": "Kernkraft 400",
+"artist": "Zombie Nation",
+"note": "Replacement not recomended, likely tied to Boston Bruins.",
+"stock": 995120
 },
 {
 "i": 96,
 "id": "000002E6",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 353584,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 353584
 },
 {
 "i": 97,
 "id": "000002E7",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 345968,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 345968
 },
 {
 "i": 98,
 "id": "000002E8",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 350144,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 350144
 },
 {
 "i": 99,
 "id": "000002E9",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 383360,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 383360
 },
 {
 "i": 100,
 "id": "000002EA",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 359392,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 359392
 },
 {
 "i": 101,
 "id": "000002EB",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 344384,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 344384
 },
 {
 "i": 102,
 "id": "000002EC",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 338656,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 338656
 },
 {
 "i": 103,
 "id": "000002ED",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 378336,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 378336
 },
 {
 "i": 104,
 "id": "000002EE",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 372096,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 372096
 },
 {
 "i": 105,
 "id": "000002EF",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 348272,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 348272
 },
 {
 "i": 106,
 "id": "000002F0",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 358288,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 358288
 },
 {
 "i": 107,
 "id": "000002F1",
 "cat": "Anthems",
 "desc": "National Anthems",
-"stock": 348688,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 348688
 },
 {
 "i": 108,
 "id": "000002F2",
 "cat": "Menu Music",
 "desc": "You & Me - Skrux",
-"stock": 4426464,
-"names": {
-"6180484": "Heroes - David Bowie",
-"6830316": "Heroes - David Bowie"
-}
+"title": "Heroes",
+"artist": "David Bowie",
+"note": "",
+"stock": 4426464
 },
 {
 "i": 109,
 "id": "000002F3",
 "cat": "Menu Music",
 "desc": "Wolves (Take You) - Wilding",
-"stock": 3680320,
-"names": {
-"8508508": "Shoot to Thrill - AC DC",
-"5749844": "Harlem - New Politics"
-}
+"title": "Harlem",
+"artist": "New Politics",
+"note": "",
+"stock": 3680320
 },
 {
 "i": 110,
 "id": "000002F7",
 "cat": "Menu Music",
 "desc": "One & Only - Kenneth Aaron Harris",
-"stock": 3529552,
-"names": {
-"7445316": "Acquiesce - Oasis",
-"6663564": "Ole - Bouncing Souls"
-}
+"title": "Olé",
+"artist": "Bouncing Souls",
+"note": "",
+"stock": 3529552
 },
 {
 "i": 111,
 "id": "000002FB",
 "cat": "Menu Music",
 "desc": "Hallelujah  - Panic @ The Disco",
-"stock": 2856560,
-"names": {
-"6165964": "Three Pistols - The Tragically Hip",
-"8664908": "Don't Bring Me Down - ELO"
-}
+"title": "Don't Bring Me Down",
+"artist": "Electric Light Orchestra",
+"note": "",
+"stock": 2856560
 },
 {
 "i": 112,
 "id": "000002FF",
 "cat": "Menu Music",
 "desc": "West End Kids - New Politics",
-"stock": 4022080,
-"names": {
-"7001268": "Burning Down The House - Talking Heads",
-"9356316": "Warriors of Time - Black Tide"
-}
+"title": "Warriors of Time",
+"artist": "Black Tide",
+"note": "",
+"stock": 4022080
 },
 {
 "i": 113,
 "id": "00000301",
 "cat": "Menu Music",
 "desc": "Lose Myself - Seven Lions",
-"stock": 4577472,
-"names": {
-"3007936": "Village Green - The Kinks",
-"7774436": "Sweetness - Jimmy Eat World"
-}
+"title": "Sweetness",
+"artist": "Jimmy Eat World",
+"note": "",
+"stock": 4577472
 },
 {
 "i": 114,
 "id": "00000307",
 "cat": "Other",
 "desc": "Stanley Cup Presentation?",
-"stock": 1475648,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 1475648
 },
 {
 "i": 115,
 "id": "00000308",
 "cat": "Anthems",
 "desc": "National Anthems (USA)",
-"stock": 444736,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 444736
 },
 {
 "i": 116,
 "id": "00000309",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 1843264,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 1843264
 },
 {
 "i": 117,
 "id": "0000030A",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 272992,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 272992
 },
 {
 "i": 118,
 "id": "0000030B",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 347088,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 347088
 },
 {
 "i": 119,
 "id": "0000030C",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 710016,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 710016
 },
 {
 "i": 120,
 "id": "0000030D",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 521872,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 521872
 },
 {
 "i": 121,
 "id": "0000030E",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 523200,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 523200
 },
 {
 "i": 122,
 "id": "0000030F",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 459184,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 459184
 },
 {
 "i": 123,
 "id": "00000310",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 557232,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 557232
 },
 {
 "i": 124,
 "id": "00000311",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 1705536,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 1705536
 },
 {
 "i": 125,
 "id": "00000312",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 1705824,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 1705824
 },
 {
 "i": 126,
 "id": "00000313",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 350784,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 350784
 },
 {
 "i": 127,
 "id": "00000314",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 1705856,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 1705856
 },
 {
 "i": 128,
 "id": "00000315",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 1705696,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 1705696
 },
 {
 "i": 129,
 "id": "00000317",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 626784,
-"names": {
-"1043348": "Going The Distance - Rocky Soundtrack"
-}
+"desc": "Arena Music",
+"title": "Going the Distance",
+"artist": "Bill Conti (Rocky soundtrack)",
+"note": "",
+"stock": 626784
 },
 {
 "i": 130,
 "id": "00000318",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rap",
-"stock": 492272,
-"names": {
-"987804": "Way 2 Sexy - Future"
-}
+"desc": "Arena Music",
+"title": "Way 2 Sexy",
+"artist": "Drake feat. Future & Young Thug",
+"note": "",
+"stock": 492272
 },
 {
 "i": 131,
 "id": "00000319",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rap",
-"stock": 567136,
-"names": {
-"740088": "Scenario - Tribe Called Quest"
-}
+"desc": "Arena Music",
+"title": "Scenario",
+"artist": "A Tribe Called Quest",
+"note": "",
+"stock": 567136
 },
 {
 "i": 132,
 "id": "0000031B",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 621616,
-"names": {
-"2216152": "Won't Get Fooled Again - The Who"
-}
+"desc": "Arena Music",
+"title": "Won't Get Fooled Again",
+"artist": "The Who",
+"note": "",
+"stock": 621616
 },
 {
 "i": 133,
 "id": "0000031C",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 594192,
-"names": {
-"1125804": "Don't Fear The Reaper - Blue Oyster Cult"
-}
+"desc": "Arena Music",
+"title": "(Don't Fear) The Reaper",
+"artist": "Blue Öyster Cult",
+"note": "",
+"stock": 594192
 },
 {
 "i": 134,
 "id": "0000031F",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 585056,
-"names": {
-"1183040": "All I Want - The Offspring"
-}
+"desc": "Arena Music",
+"title": "All I Want",
+"artist": "The Offspring",
+"note": "",
+"stock": 585056
 },
 {
 "i": 135,
 "id": "00000323",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 612032,
-"names": {
-"1153632": "The Hockey Song - Stompin Tom"
-}
+"desc": "Arena Music",
+"title": "The Hockey Song",
+"artist": "Stompin' Tom Connors",
+"note": "",
+"stock": 612032
 },
 {
 "i": 136,
 "id": "00000324",
 "cat": "General Arena Music",
-"desc": "Arena Music - Pop",
-"stock": 604592,
-"names": {
-"1494120": "Let's Get It Started - The Black Eyed Peas"
-}
+"desc": "Arena Music",
+"title": "Let's Get It Started",
+"artist": "The Black Eyed Peas",
+"note": "",
+"stock": 604592
 },
 {
 "i": 137,
 "id": "00000327",
 "cat": "General Arena Music",
-"desc": "Arena Music - Pop",
-"stock": 613648,
-"names": {
-"1248960": "Machinehead - Bush"
-}
+"desc": "Arena Music",
+"title": "Machinehead",
+"artist": "Bush",
+"note": "",
+"stock": 613648
 },
 {
 "i": 138,
 "id": "00000328",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 576192,
-"names": {
-"1569204": "Jump Around - House of Pain"
-}
+"desc": "Arena Music",
+"title": "Jump Around",
+"artist": "House of Pain",
+"note": "",
+"stock": 576192
 },
 {
 "i": 139,
 "id": "0000032A",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 663328,
-"names": {
-"1022624": "Stacy's Mom - Fountains of Wayne"
-}
+"desc": "Arena Music",
+"title": "Stacy's Mom",
+"artist": "Fountains of Wayne",
+"note": "",
+"stock": 663328
 },
 {
 "i": 140,
 "id": "0000032E",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rap",
-"stock": 573744,
-"names": {
-"1440928": "Still DRE - Doctor Dre"
-}
+"desc": "Arena Music",
+"title": "Still D.R.E.",
+"artist": "Dr. Dre feat. Snoop Dogg",
+"note": "",
+"stock": 573744
 },
 {
 "i": 141,
 "id": "00000330",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 641632,
-"names": {
-"1141884": "Free Bird - Lynyrd Skynrd"
-}
+"desc": "Arena Music",
+"title": "Free Bird",
+"artist": "Lynyrd Skynyrd",
+"note": "",
+"stock": 641632
 },
 {
 "i": 142,
 "id": "00000333",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rap",
-"stock": 614432,
-"names": {
-"1119104": "Somos de Calle - Daddy Yankee"
-}
+"desc": "Arena Music",
+"title": "Somos de Calle",
+"artist": "Daddy Yankee",
+"note": "",
+"stock": 614432
 },
 {
 "i": 143,
 "id": "00000334",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rap",
-"stock": 644304,
-"names": {
-"852140": "Forever - Drake, Eminem, Kanye West, Lil Wayne"
-}
+"desc": "Arena Music",
+"title": "Forever",
+"artist": "Drake feat. Kanye West, Lil Wayne & Eminem",
+"note": "",
+"stock": 644304
 },
 {
 "i": 144,
 "id": "00000337",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 656464,
-"names": {
-"1178204": "For Whom The Bell Tolls - Metallica"
-}
+"desc": "Arena Music",
+"title": "For Whom the Bell Tolls",
+"artist": "Metallica",
+"note": "",
+"stock": 656464
 },
 {
 "i": 145,
 "id": "0000033F",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 662256,
-"names": {
-"1168656": "Get Lucky - Daft Punk, Pharrell"
-}
+"desc": "Arena Music",
+"title": "Get Lucky",
+"artist": "Daft Punk feat. Pharrell Williams & Nile Rodgers",
+"note": "",
+"stock": 662256
 },
 {
 "i": 146,
 "id": "00000341",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 649872,
-"names": {
-"1005592": "Stronger - Kanye West"
-}
+"desc": "Arena Music",
+"title": "Stronger",
+"artist": "Kanye West",
+"note": "",
+"stock": 649872
 },
 {
 "i": 147,
 "id": "00000343",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 595024,
-"names": {
-"1071180": "Spoonman - Soundgarden"
-}
+"desc": "Arena Music",
+"title": "Spoonman",
+"artist": "Soundgarden",
+"note": "",
+"stock": 595024
 },
 {
 "i": 148,
 "id": "00000345",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 659264,
-"names": {
-"1448368": "Electric Avenue - Eddy Grant"
-}
+"desc": "Arena Music",
+"title": "Electric Avenue",
+"artist": "Eddy Grant",
+"note": "",
+"stock": 659264
 },
 {
 "i": 149,
 "id": "00000346",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 625984,
-"names": {
-"930028": "Boys In The Better Land - Fontaines DC"
-}
+"desc": "Arena Music",
+"title": "Boys in the Better Land",
+"artist": "Fontaines D.C.",
+"note": "",
+"stock": 625984
 },
 {
 "i": 150,
 "id": "00000348",
 "cat": "General Arena Music",
-"desc": "Arena Music - EDM",
-"stock": 640512,
-"names": {
-"1085100": "OMG - will.i.am, Usher"
-}
+"desc": "Arena Music",
+"title": "OMG",
+"artist": "Usher feat. will.i.am",
+"note": "",
+"stock": 640512
 },
 {
 "i": 151,
 "id": "00000349",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 647536,
-"names": {
-"1685508": "Goldeneye Pause Music"
-}
+"desc": "Arena Music",
+"title": "Pause Music",
+"artist": "GoldenEye 007 soundtrack (Nintendo 64)",
+"note": "",
+"stock": 647536
 },
 {
 "i": 152,
 "id": "0000034A",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 593440,
-"names": {
-"1266164": "Comedown - Bush"
-}
+"desc": "Arena Music",
+"title": "Comedown",
+"artist": "Bush",
+"note": "",
+"stock": 593440
 },
 {
 "i": 153,
 "id": "0000034D",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 640480,
-"names": {
-"1316272": "Higher - Creed"
-}
+"desc": "Arena Music",
+"title": "Higher",
+"artist": "Creed",
+"note": "",
+"stock": 640480
 },
 {
 "i": 154,
 "id": "0000034E",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 657952,
-"names": {
-"1346152": "Supersonic - Oasis"
-}
+"desc": "Arena Music",
+"title": "Supersonic",
+"artist": "Oasis",
+"note": "",
+"stock": 657952
 },
 {
 "i": 155,
 "id": "00000350",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 568480,
-"names": {
-"951524": "Runnin' Down a Dream - Tom Petty"
-}
+"desc": "Arena Music",
+"title": "Runnin' Down a Dream",
+"artist": "Tom Petty",
+"note": "",
+"stock": 568480
 },
 {
 "i": 156,
 "id": "00000351",
 "cat": "General Arena Music",
-"desc": "Arena Music - EDM",
-"stock": 580176,
-"names": {
-"1226464": "Kids - MGMT"
-}
+"desc": "Arena Music",
+"title": "Kids",
+"artist": "MGMT",
+"note": "",
+"stock": 580176
 },
 {
 "i": 157,
 "id": "00000352",
 "cat": "General Arena Music",
-"desc": "Arena Music - EDM",
-"stock": 563024,
-"names": {
-"1045968": "300 Violin Orchestra - "
-}
+"desc": "Arena Music",
+"title": "300 Violin Orchestra",
+"artist": "Jorge Quintero",
+"note": "",
+"stock": 563024
 },
 {
 "i": 158,
 "id": "00000357",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rap (Just Do What I Do)",
-"stock": 584304,
-"names": {
-"778968": "Shook Ones - Mobb Deep"
-}
+"desc": "Arena Music",
+"title": "Shook Ones, Pt. II",
+"artist": "Mobb Deep",
+"note": "",
+"stock": 584304
 },
 {
 "i": 159,
 "id": "00000358",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 548768,
-"names": {
-"1289668": "London Calling - The Clash"
-}
+"desc": "Arena Music",
+"title": "London Calling",
+"artist": "The Clash",
+"note": "",
+"stock": 548768
 },
 {
 "i": 160,
 "id": "0000035A",
 "cat": "General Arena Music",
-"desc": "Arena Music - Rock",
-"stock": 603904,
-"names": {
-"2250392": "Flagpole Sitta - Harvey Danger"
-}
+"desc": "Arena Music",
+"title": "Flagpole Sitta",
+"artist": "Harvey Danger",
+"note": "",
+"stock": 603904
 },
 {
 "i": 161,
 "id": "0000035D",
 "cat": "General Arena Music",
-"desc": "30 Sec Snippet: Breaking Up My Bones",
-"stock": 598224,
-"names": {
-"880628": "Fein - Travis Scott, Playboi Carti"
-}
+"desc": "Arena Music",
+"title": "FE!N",
+"artist": "Travis Scott feat. Playboi Carti",
+"note": "",
+"stock": 598224
 },
 {
 "i": 162,
 "id": "00000362",
 "cat": "General Arena Music",
-"desc": "30 Sec Snippet: Hallelujah",
-"stock": 572160,
-"names": {
-"1416348": "Superman - Goldfinger"
-}
+"desc": "Arena Music",
+"title": "Superman",
+"artist": "Goldfinger",
+"note": "",
+"stock": 572160
 },
 {
 "i": 163,
 "id": "00000363",
 "cat": "General Arena Music",
-"desc": "30 Sec Snippet: Help Our Souls",
-"stock": 611744,
-"names": {
-"1380700": "Black Betty - Ram Jam"
-}
+"desc": "Arena Music",
+"title": "Black Betty",
+"artist": "Ram Jam",
+"note": "",
+"stock": 611744
 },
 {
 "i": 164,
 "id": "00000364",
 "cat": "General Arena Music",
-"desc": "30 Sec Snippet: It's Good",
-"stock": 606304,
-"names": {
-"969756": "Ob La Di Ob La Da - The Beatles"
-}
+"desc": "Arena Music",
+"title": "Ob-La-Di, Ob-La-Da",
+"artist": "The Beatles",
+"note": "",
+"stock": 606304
 },
 {
 "i": 165,
 "id": "00000365",
 "cat": "General Arena Music",
-"desc": "30 Sec Snippet: KIDS",
-"stock": 610992,
-"names": {
-"834948": "Hustlin' - Rick Ross"
-}
+"desc": "Arena Music",
+"title": "Hustlin'",
+"artist": "Rick Ross",
+"note": "",
+"stock": 610992
 },
 {
 "i": 166,
 "id": "00000367",
 "cat": "General Arena Music",
-"desc": "30 Sec Snippet: Lose Myself",
-"stock": 601120,
-"names": {
-"1570340": "Fight For Your Right - Beastie Boys"
-}
+"desc": "Arena Music",
+"title": "(You Gotta) Fight for Your Right (To Party!)",
+"artist": "Beastie Boys",
+"note": "",
+"stock": 601120
 },
 {
 "i": 167,
 "id": "00000368",
 "cat": "General Arena Music",
-"desc": "30 Sec Snippet: One & Only",
-"stock": 605168,
-"names": {
-"868776": "Seven Nation Army - White Stripes"
-}
+"desc": "Arena Music",
+"title": "Seven Nation Army",
+"artist": "The White Stripes",
+"note": "",
+"stock": 605168
 },
 {
 "i": 168,
 "id": "0000036C",
 "cat": "General Arena Music",
-"desc": "Arena Music - Kernkraft 400",
-"stock": 1017104,
-"names": {
-"1102200": "Golden Swagger - "
-}
+"desc": "Arena Music",
+"title": "Golden Swagger",
+"artist": "Dominic Glover",
+"note": "",
+"stock": 1017104
 },
 {
 "i": 169,
 "id": "0000036D",
 "cat": "General Arena Music",
-"desc": "Arena Music - Kernkraft 400",
-"stock": 1227648,
-"names": {}
+"desc": "Arena Music",
+"title": "",
+"artist": "",
+"note": "",
+"stock": 1227648
 },
 {
 "i": 170,
 "id": "0000036E",
 "cat": "General Arena Music",
-"desc": "Arena Music - Kernkraft 400",
-"stock": 891152,
-"names": {
-"1932692": "Tsunami - "
-}
+"desc": "Arena Music",
+"title": "Tsunami",
+"artist": "DVBBS & Borgeous",
+"note": "",
+"stock": 891152
 },
 {
 "i": 171,
 "id": "0000036F",
 "cat": "General Arena Music",
-"desc": "30 Sec Snippet: West End Kids",
-"stock": 571072,
-"names": {
-"1296448": "Shippin' Up To Boston - Dropkick Murphys"
-}
+"desc": "Arena Music",
+"title": "I'm Shipping Up to Boston",
+"artist": "Dropkick Murphys",
+"note": "",
+"stock": 571072
 },
 {
 "i": 172,
 "id": "00000371",
 "cat": "General Arena Music",
-"desc": "30 Sec Snippet: Wolves",
-"stock": 576864,
-"names": {
-"1044096": "Power - Kanye West"
-}
+"desc": "Arena Music",
+"title": "Power",
+"artist": "Kanye West",
+"note": "",
+"stock": 576864
 },
 {
 "i": 173,
 "id": "00000372",
 "cat": "General Arena Music",
-"desc": "30 Sec Snippet: You & Me",
-"stock": 594560,
-"names": {
-"1003728": "Holding Out For a Hero - Bonnie Tyler"
-}
+"desc": "Arena Music",
+"title": "Holding Out for a Hero",
+"artist": "Bonnie Tyler",
+"note": "",
+"stock": 594560
 },
 {
 "i": 174,
 "id": "00000377",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 437680,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 437680
 },
 {
 "i": 175,
 "id": "00000378",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 457312,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 457312
 },
 {
 "i": 176,
 "id": "00000379",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 472368,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 472368
 },
 {
 "i": 177,
 "id": "0000037A",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 556368,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 556368
 },
 {
 "i": 178,
 "id": "0000037B",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 379792,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 379792
 },
 {
 "i": 179,
 "id": "0000037C",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 385440,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 385440
 },
 {
 "i": 180,
 "id": "0000037D",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 454064,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 454064
 },
 {
 "i": 181,
 "id": "0000037E",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 326928,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 326928
 },
 {
 "i": 182,
 "id": "0000037F",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 604000,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 604000
 },
 {
 "i": 183,
 "id": "00000380",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 268048,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 268048
 },
 {
 "i": 184,
 "id": "00000381",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 392432,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 392432
 },
 {
 "i": 185,
 "id": "00000382",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 625264,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 625264
 },
 {
 "i": 186,
 "id": "00000383",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 664624,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 664624
 },
 {
 "i": 187,
 "id": "00000384",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 522992,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 522992
 },
 {
 "i": 188,
 "id": "00000385",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 563152,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 563152
 },
 {
 "i": 189,
 "id": "00000386",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 657280,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 657280
 },
 {
 "i": 190,
 "id": "00000387",
 "cat": "Organ",
 "desc": "Arena Drums",
-"stock": 447968,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 447968
 },
 {
 "i": 191,
 "id": "00000388",
 "cat": "Organ",
 "desc": "Arena Drums",
-"stock": 391712,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 391712
 },
 {
 "i": 192,
 "id": "00000389",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 77248,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 77248
 },
 {
 "i": 193,
 "id": "0000038A",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 82000,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 82000
 },
 {
 "i": 194,
 "id": "0000038B",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 86592,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 86592
 },
 {
 "i": 195,
 "id": "0000038C",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 78400,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 78400
 },
 {
 "i": 196,
 "id": "0000038D",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 92656,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 92656
 },
 {
 "i": 197,
 "id": "0000038E",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 417088,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 417088
 },
 {
 "i": 198,
 "id": "0000038F",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 405936,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 405936
 },
 {
 "i": 199,
 "id": "00000390",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 340128,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 340128
 },
 {
 "i": 200,
 "id": "00000391",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 399760,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 399760
 },
 {
 "i": 201,
 "id": "00000392",
 "cat": "Organ",
 "desc": "Arena Organ",
-"stock": 399696,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 399696
 },
 {
 "i": 202,
 "id": "00000393",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 690528,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 690528
 },
 {
 "i": 203,
 "id": "00000394",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 709888,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 709888
 },
 {
 "i": 204,
 "id": "00000395",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 521904,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 521904
 },
 {
 "i": 205,
 "id": "00000396",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 523376,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 523376
 },
 {
 "i": 206,
 "id": "00000397",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 458800,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 458800
 },
 {
 "i": 207,
 "id": "00000398",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 558592,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 558592
 },
 {
 "i": 208,
 "id": "00000399",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 272864,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 272864
 },
 {
 "i": 209,
 "id": "0000039A",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 346816,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 346816
 },
 {
 "i": 210,
 "id": "0000039B",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 273120,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 273120
 },
 {
 "i": 211,
 "id": "0000039C",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 558608,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 558608
 },
 {
 "i": 212,
 "id": "0000039D",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 710144,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 710144
 },
 {
 "i": 213,
 "id": "0000039E",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 521632,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 521632
 },
 {
 "i": 214,
 "id": "0000039F",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 522672,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 522672
 },
 {
 "i": 215,
 "id": "000003A0",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 457664,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 457664
 },
 {
 "i": 216,
 "id": "000003A1",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 558656,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 558656
 },
 {
 "i": 217,
 "id": "000003A2",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 346480,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 346480
 },
 {
 "i": 218,
 "id": "000003A3",
 "cat": "Intro Music",
-"desc": "Intro - Breaking Up My Bones",
-"stock": 1226672,
-"names": {
-"2448888": "Hell's Bells - ACDC"
-}
+"desc": "Arena Entrance",
+"title": "Hells Bells",
+"artist": "AC/DC",
+"note": "Plays randomly when home team enters arena.",
+"stock": 1226672
 },
 {
 "i": 219,
 "id": "000003A8",
 "cat": "Intro Music",
-"desc": "Intro - Hallelujah",
-"stock": 1078128,
-"names": {
-"2660488": "Two Step - Dave Matthews Band"
-}
+"desc": "Arena Entrance",
+"title": "Two Step",
+"artist": "Dave Matthews Band",
+"note": "Plays randomly when home team enters arena.",
+"stock": 1078128
 },
 {
 "i": 220,
 "id": "000003A9",
 "cat": "Intro Music",
-"desc": "Intro - Help Our Souls",
-"stock": 1189168,
-"names": {
-"2905012": "Fix You - Coldplay"
-}
+"desc": "Arena Entrance",
+"title": "Fix You",
+"artist": "Coldplay",
+"note": "Plays randomly when home team enters arena.",
+"stock": 1189168
 },
 {
 "i": 221,
 "id": "000003AA",
 "cat": "Intro Music",
-"desc": "Intro - It's Good",
-"stock": 1235904,
-"names": {
-"3253144": "Sirius - The Alan Parsons Project"
-}
+"desc": "Arena Entrance",
+"title": "Sirius",
+"artist": "The Alan Parsons Project",
+"note": "Plays randomly when home team enters arena.",
+"stock": 1235904
 },
 {
 "i": 222,
 "id": "000003AB",
 "cat": "Intro Music",
-"desc": "Intro - Kids",
-"stock": 1177968,
-"names": {
-"3051484": "Welcome To The Jungle - Guns & Roses"
-}
+"desc": "Arena Entrance",
+"title": "Welcome to the Jungle",
+"artist": "Guns N' Roses",
+"note": "Plays randomly when home team enters arena.",
+"stock": 1177968
 },
 {
 "i": 223,
 "id": "000003AD",
 "cat": "Intro Music",
-"desc": "Intro - Lose Myself",
-"stock": 1155296,
-"names": {
-"3446480": "Joker & The Thief - Wolfmother"
-}
+"desc": "Arena Entrance",
+"title": "Joker and the Thief",
+"artist": "Wolfmother",
+"note": "Plays randomly when home team enters arena.",
+"stock": 1155296
 },
 {
 "i": 224,
 "id": "000003AE",
 "cat": "Intro Music",
-"desc": "Intro - One & Only",
-"stock": 1346144,
-"names": {
-"2888484": "In The Air Tonight - Phil Collins"
-}
+"desc": "Arena Entrance",
+"title": "In the Air Tonight",
+"artist": "Phil Collins",
+"note": "Plays randomly when home team enters arena.",
+"stock": 1346144
 },
 {
 "i": 225,
 "id": "000003AF",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 273936,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 273936
 },
 {
 "i": 226,
 "id": "000003B0",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 291184,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 291184
 },
 {
 "i": 227,
 "id": "000003B1",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 577392,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 577392
 },
 {
 "i": 228,
 "id": "000003B2",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 349936,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 349936
 },
 {
 "i": 229,
 "id": "000003B3",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 277568,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 277568
 },
 {
 "i": 230,
 "id": "000003B4",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 352944,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 352944
 },
 {
 "i": 231,
 "id": "000003B5",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 441232,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 441232
 },
 {
 "i": 232,
 "id": "000003B6",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 594144,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 594144
 },
 {
 "i": 233,
 "id": "000003B7",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 346528,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 346528
 },
 {
 "i": 234,
 "id": "000003B8",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 376416,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 376416
 },
 {
 "i": 235,
 "id": "000003B9",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 487424,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 487424
 },
 {
 "i": 236,
 "id": "000003BA",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 558128,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 558128
 },
 {
 "i": 237,
 "id": "000003BB",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 363216,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 363216
 },
 {
 "i": 238,
 "id": "000003BC",
 "cat": "NHL 94 Mode Music",
 "desc": "NHL 94 Music",
-"stock": 350700,
-"names": {}
+"title": "",
+"artist": "",
+"note": "",
+"stock": 350700
 }
 ]

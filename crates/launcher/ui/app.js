@@ -685,7 +685,7 @@
 
   // --- Music ----------------------------------------------------------------------
 
-  const ARENA = ["Intro Music", "Team Goal Music", "Shared Goal Music", "Away Goal Music", "General Arena Music", "Organ", "Anthems", "NHL 94 Mode Music", "Other"];
+  const ARENA = ["Intro Music", "Team Goal Music", "Shared Goal Music", "Away Goal Music", "General Arena Music", "Organ", "Anthems", "NHL 94 Mode Music"];
   let musicTab = "Menu Music", musicFilter = "All", lastPreview = "";
   const audio = $("#musicAudio");
   // Menu songs sit in 3 or 4 slots each (they play in different situations): one row per song.
@@ -700,8 +700,8 @@
       }
       return [...groups.values()];
     }
-    return slots.filter((s) => s.category !== "Menu Music" && (musicFilter === "All" || s.category === musicFilter))
-      .map((s) => ({ title: s.description || "Slot " + s.index, sub: s.category, slots: [s] }));
+    return slots.filter((s) => ARENA.includes(s.category) && (musicFilter === "All" || s.category === musicFilter))
+      .map((s) => ({ title: s.description || "Slot " + s.index, sub: s.note || s.description, cat: s.category, slots: [s] }));
   }
   function renderMusic() {
     show($("#musicNoInstall"), !S.installed);
@@ -717,12 +717,31 @@
     show($("#musicBusyLine"), busy && !!S.music_status);
     setText($("#musicBusyLine"), S.music_status);
 
-    // The player: what was decoded last, and a converted song waiting to go in.
-    show($("#musicPlayer"), !!S.music_preview || !!S.music_staged);
-    setText($("#musicNow"), S.music_staged ? `${S.music_staged}: ready for ${S.music_staged_slots.length} slot${S.music_staged_slots.length === 1 ? "" : "s"}` : S.music_preview_label);
-    setText($("#musicStatus"), S.music_staged ? "Listen, then put it in the game or cancel." : "");
-    show($("#musicStagedBtns"), !!S.music_staged);
+    // The player: what was decoded last, and a picked song waiting to be trimmed and put in.
+    const ed = S.music_edit || {};
+    const staged = !!ed.name;
+    show($("#musicPlayer"), !!S.music_preview || staged);
+    setText($("#musicNow"), staged ? `${ed.name}: for ${ed.slots.length} slot${ed.slots.length === 1 ? "" : "s"}` : S.music_preview_label);
+    setText($("#musicStatus"), staged ? (S.music_preview_label || "") + " \u00b7 Trim it and set its volume if you like, listen, then put it in." : "");
+    show($("#musicEdit"), staged);
+    $("#musicPlayer").classList.toggle("editing", staged);
+    const editKey = staged ? `${ed.name}|${ed.src}|${ed.seconds}` : "";
+    if (staged && editKey !== editFor) {
+      // A new song: fresh trim, volume and names.
+      editFor = editKey;
+      $("#musicStart").value = "0:00";
+      $("#musicEnd").value = clock(ed.seconds);
+      $("#musicGain").value = 0;
+      $("#musicTitle").value = ed.name;
+      $("#musicArtist").value = "";
+    }
+    if (!staged) editFor = "";
+    setText($("#musicGainText"), gainText(Number($("#musicGain").value)));
+    setText($("#musicLoudNote"), ed.loudness_note ? `${ed.loudness_note} (${gainText(ed.suggest_gain)} matches it).` : "");
+    show($("#musicGainMatch"), !!ed.loudness_note);
+    for (const id of ["#musicStart", "#musicEnd", "#musicGain", "#musicStartHere", "#musicEndHere", "#musicGainMatch"]) $(id).disabled = locked || !ed.can_edit;
     $("#musicPutIn").disabled = locked;
+    $("#musicListen").disabled = locked || !ed.can_edit;
     if (S.music_preview !== lastPreview) {
       lastPreview = S.music_preview;
       if (lastPreview && TAURI) {
@@ -742,20 +761,18 @@
         const ids = JSON.stringify(r.slots.map((s) => s.index));
         const changed = r.slots.some((s) => s.changed);
         const now = s0.song || (changed ? "A song of your own" : s0.base_song || r.title);
-        const was = changed ? (s0.base_song || r.title) : r.title;
-        const where = r.slots.length > 1 ? `${r.slots.length} slots (each plays in a different situation)` : (r.sub || "");
+        const menu = musicTab === "Menu Music";
+        const sub = menu
+          ? (r.slots.length > 1 ? `${r.slots.length} slots (each plays in a different situation)` : "")
+          : [musicFilter === "All" ? r.cat : "", r.sub && r.sub !== now ? r.sub : ""].filter(Boolean).join(" \u00b7 ");
         return `<div class="row compact music-row" data-slots='${ids}' data-index="${s0.index}">
-          <div class="txt"><b>${esc(now)}</b><small>${[changed ? "Replaces: " + was : (was !== now ? "Originally: " + was : ""), where].filter(Boolean).map(esc).join(" \u00b7 ")}</small></div>
+          <div class="txt"><b>${esc(now)}</b><small>${esc(sub)}</small></div>
           <button type="button" class="btn ghost small" data-music-play ${busy ? "disabled" : ""}>Play</button>
           ${changed ? `<button type="button" class="btn ghost small" data-music-play-disc ${busy ? "disabled" : ""}>Play RinkSide's</button>` : ""}
           <button type="button" class="btn line small" data-music-pick ${locked ? "disabled" : ""}>Replace</button>
           ${changed ? `<button type="button" class="btn ghost small danger" data-music-restore ${locked ? "disabled" : ""}>Restore</button>` : ""}
         </div>`;
       }).join(""));
-    setText($("#musicSxNote"), S.music_wav_ok
-      ? (S.music_sx ? "Converts .wav songs: " + S.music_sx : "Converts .wav songs for the game. It comes with the Soundtrack Editing Toolkit. Without it, pick converted .sps songs.")
-      : "Converting .wav songs needs Windows for now. Pick converted .sps songs instead.");
-    $("#musicSx").disabled = !S.music_wav_ok;
     $("#musicRestoreAll").disabled = locked;
   }
   $("#musicTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-music-tab]"); if (b) { musicTab = b.dataset.musicTab; render(); } });
@@ -770,9 +787,43 @@
     else if (b.hasAttribute("data-music-pick")) call("music_pick", { slots });
     else if (b.hasAttribute("data-music-restore")) call("music_restore", { slots });
   });
-  $("#musicPutIn").addEventListener("click", () => { audio.pause(); call("music_put_in"); });
+  let editFor = "";
+  // Times as m:ss(.s); typed as m:ss or seconds.
+  function clock(t) {
+    t = Math.max(0, t || 0);
+    const m = Math.floor(t / 60), s = t - m * 60;
+    return `${m}:${s < 10 ? "0" : ""}${(Math.round(s * 10) / 10).toString()}`;
+  }
+  function secs(v) {
+    v = String(v).trim();
+    if (!v) return 0;
+    const parts = v.split(":").map(Number);
+    if (parts.some((n) => !isFinite(n))) return NaN;
+    return parts.reduce((a, n) => a * 60 + n, 0);
+  }
+  function gainText(g) { return g === 0 ? "as it is" : `${g > 0 ? "+" : ""}${g} dB`; }
+  function songEdit() {
+    const ed = S.music_edit || {};
+    const start = secs($("#musicStart").value), end = secs($("#musicEnd").value);
+    if (!isFinite(start) || !isFinite(end)) { toastNote("Type times like 1:05 or 65"); return null; }
+    return { start, end: end >= ed.seconds - 0.05 ? 0 : end, gain: Number($("#musicGain").value) };
+  }
+  function toastNote(t) { setText($("#musicLoudNote"), t); }
+  $("#musicStartHere").addEventListener("click", () => { if (audio.src) $("#musicStart").value = clock(audio.currentTime); });
+  $("#musicEndHere").addEventListener("click", () => { if (audio.src) $("#musicEnd").value = clock(audio.currentTime); });
+  $("#musicGain").addEventListener("input", () => setText($("#musicGainText"), gainText(Number($("#musicGain").value))));
+  $("#musicGainMatch").addEventListener("click", () => {
+    $("#musicGain").value = (S.music_edit || {}).suggest_gain || 0;
+    setText($("#musicGainText"), gainText(Number($("#musicGain").value)));
+  });
+  $("#musicListen").addEventListener("click", () => { const e = songEdit(); if (e) { audio.pause(); call("music_listen", e); } });
+  $("#musicPutIn").addEventListener("click", () => {
+    const e = songEdit();
+    if (!e) return;
+    audio.pause();
+    call("music_put_in", { ...e, title: $("#musicTitle").value, artist: $("#musicArtist").value });
+  });
   $("#musicCancel").addEventListener("click", () => { audio.pause(); call("music_cancel"); });
-  $("#musicSx").addEventListener("click", () => call("music_choose_sx"));
   let restoreArmed = false;
   $("#musicRestoreAll").addEventListener("click", () => {
     if (!restoreArmed) {

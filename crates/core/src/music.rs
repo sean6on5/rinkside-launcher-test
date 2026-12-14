@@ -695,6 +695,45 @@ pub fn encode_wav(sx: &Path, wav: &Path, work: &Path) -> Result<Vec<u8>, String>
         let exe = work.join(sx.file_name().ok_or("no sx.exe")?);
         // A 16-bit stereo copy, as Heck's replacer gives it.
         edit_wav(wav, &work.join("input.wav"), 0.0, 0.0, 0.0)?;
+        let log = |m: String| crate::launcher_log::line(format!("music: {m}"));
+        let listing = || {
+            std::fs::read_dir(work)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| format!("{} ({} bytes)", e.file_name().to_string_lossy(), e.metadata().map(|m| m.len()).unwrap_or(0)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        log(format!("converting {} in {}", wav.display(), work.display()));
+        match read_wav_header(&work.join("input.wav")) {
+            Ok(h) => log(format!(
+                "input.wav: {} ch, {} Hz, {}-bit{}, {} data bytes",
+                h.channels,
+                h.rate,
+                h.bits,
+                if h.float { " float" } else { "" },
+                h.data_len
+            )),
+            Err(e) => log(format!("input.wav unreadable: {e}")),
+        }
+        log(format!("files before: {}", listing()));
+        let report = |how: &str, o: &std::process::Output| {
+            let out = String::from_utf8_lossy(&o.stdout).replace('\r', "\n");
+            let err = String::from_utf8_lossy(&o.stderr).replace('\r', "\n");
+            let tidy = |t: &str| t.lines().map(str::trim_end).filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join(" | ");
+            let cut = |t: String| {
+                let mut at = t.len().saturating_sub(4000);
+                while !t.is_char_boundary(at) {
+                    at += 1;
+                }
+                if at > 0 { format!("...{}", &t[at..]) } else { t }
+            };
+            log(format!("{how}: exit code {:#x}", o.status.code().unwrap_or(0) as u32));
+            log(format!("{how} stdout: {}", cut(tidy(&out))));
+            log(format!("{how} stderr: {}", cut(tidy(&err))));
+            log(format!("files after: {}", listing()));
+        };
         const ARGS: [&str; 7] = ["-sndplayer", "-fileformatversion1", "-ealayer3_int", "-playlocstream", "-vbr100", "input.wav", "-=output.sps"];
         // output.sps, or whatever .sps it wrote.
         let made = || {
@@ -709,6 +748,7 @@ pub fn encode_wav(sx: &Path, wav: &Path, work: &Path) -> Result<Vec<u8>, String>
         cmd.arg("-noprogress").args(ARGS).current_dir(work);
         crate::launch::hide_console(&mut cmd);
         let o = cmd.output().map_err(|e| format!("can't run {}: {e}", sx.display()))?;
+        report("sx (background)", &o);
         if let Some(b) = made() {
             return Ok(b);
         }
@@ -730,6 +770,8 @@ pub fn encode_wav(sx: &Path, wav: &Path, work: &Path) -> Result<Vec<u8>, String>
             cmd.raw_arg(line).current_dir(work);
             crate::launch::hide_console(&mut cmd);
             let st = cmd.status().map_err(|e| format!("can't run cmd: {e}"))?;
+            log(format!("sx (own window): exit code {:#x}", st.code().unwrap_or(0) as u32));
+            log(format!("files after: {}", listing()));
             if let Some(b) = made() {
                 return Ok(b);
             }

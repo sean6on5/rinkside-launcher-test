@@ -24,6 +24,8 @@ use std::process::Command;
 const SBS: &str = "music_samples.sbs";
 const SBR: &str = "music_samples.sbr";
 const NAMES: &str = "music_names.json";
+/// The menu songs' names in the game (Artist / Title of each "MenuTunes" entry).
+const BOX: &str = "music_musicboxdata.bin";
 /// The mod the player's songs go into.
 pub const MOD_ID: &str = "my-music";
 
@@ -306,8 +308,174 @@ pub fn replace_slots(install: &Path, changes: &BTreeMap<usize, Replacement>) -> 
             }
         }
     }
-    let _ = std::fs::write(names_path(install), Value::Object(names).to_string());
-    Ok(())
+    let _ = std::fs::write(names_path(install), Value::Object(names.clone()).to_string());
+    update_music_box(install, &names)
+}
+
+/// Writes the menu songs' names the player gave into the "My music" copy of
+/// music_musicboxdata.bin (from RinkSide's, else the game's), or takes it out when
+/// every menu song has its own name again.
+fn update_music_box(install: &Path, names: &Map<String, Value>) -> Result<(), String> {
+    let catalog: Vec<Value> = serde_json::from_str(CATALOG).unwrap_or_default();
+    // Box entry -> (artist, title), from the first named slot of that menu song.
+    let mut wanted: BTreeMap<usize, (String, String)> = BTreeMap::new();
+    for (k, n) in names {
+        let Some(b) = k.parse::<usize>().ok().and_then(|i| catalog.get(i)).and_then(|c| c.get("box")).and_then(Value::as_u64) else {
+            continue;
+        };
+        let t = |f: &str| n.get(f).and_then(Value::as_str).unwrap_or("").trim().to_string();
+        if !(t("title").is_empty() && t("artist").is_empty()) {
+            wanted.entry(b as usize).or_insert((t("artist"), t("title")));
+        }
+    }
+    let out = work_dir(install).join(BOX);
+    if wanted.is_empty() {
+        let _ = std::fs::remove_file(&out);
+        return Ok(());
+    }
+    let base = [base_dir(install), crate::packs::game_data_dir(install).join("_compiled").join("audio").join("music")]
+        .into_iter()
+        .map(|d| d.join(BOX))
+        .find(|p| p.is_file());
+    // No names file to change (not a full game folder): the songs still go in.
+    let Some(base) = base else { return Ok(()) };
+    let data = std::fs::read(&base).map_err(|e| format!("can't read {}: {e}", base.display()))?;
+    let entries = box_entries(&data);
+    let list: Vec<(String, String)> = entries
+        .iter()
+        .enumerate()
+        .map(|(i, e)| match wanted.get(&i) {
+            Some((a, t)) => (if a.is_empty() { e.artist.clone() } else { a.clone() }, if t.is_empty() { e.title.clone() } else { t.clone() }),
+            None => (e.artist.clone(), e.title.clone()),
+        })
+        .collect();
+    let new = write_box_names(&data, &list)?;
+    std::fs::create_dir_all(work_dir(install)).map_err(|e| e.to_string())?;
+    writable(&out);
+    std::fs::write(&out, new).map_err(|e| format!("can't write {}: {e}", out.display()))
+}
+
+/// One menu song's names in music_musicboxdata.bin: each value, where it starts and
+/// how many bytes it has (with the zeros after it, up to the next field).
+#[derive(Clone, Debug, PartialEq)]
+struct BoxEntry {
+    artist: String,
+    artist_at: usize,
+    artist_len: usize,
+    title: String,
+    title_at: Option<usize>,
+    title_len: usize,
+}
+
+/// The value after a field name: its start (zeros skipped), its end (its zero), its room.
+fn box_value(d: &[u8], after: usize) -> (usize, usize, usize) {
+    let mut start = after;
+    while start < d.len() && d[start] == 0 {
+        start += 1;
+    }
+    let end = d[start.min(d.len())..].iter().position(|&b| b == 0).map(|p| start + p).unwrap_or(d.len());
+    let mut room_end = (end + 1).min(d.len());
+    while room_end < d.len() && d[room_end] == 0 {
+        room_end += 1;
+    }
+    (start, end, room_end - start)
+}
+
+/// The entries in file order (as Heck's Music Replacer reads them: each "Artist", then its "Title").
+fn box_entries(d: &[u8]) -> Vec<BoxEntry> {
+    let find = |hay: &[u8], needle: &[u8], from: usize| hay.get(from..).and_then(|h| h.windows(needle.len()).position(|w| w == needle)).map(|p| p + from);
+    let mut out = Vec::new();
+    let mut pos = 0;
+    while let Some(i) = find(d, b"Artist\0", pos) {
+        let (a, a_end, a_len) = box_value(d, i + 7);
+        let mut e = BoxEntry {
+            artist: String::from_utf8_lossy(&d[a..a_end]).into_owned(),
+            artist_at: a,
+            artist_len: a_len,
+            title: String::new(),
+            title_at: None,
+            title_len: 0,
+        };
+        if let Some(t) = find(&d[..(a_end + 512).min(d.len())], b"Title\0", a_end) {
+            let (s, end, len) = box_value(d, t + 6);
+            e.title = String::from_utf8_lossy(&d[s..end]).into_owned();
+            e.title_at = Some(s);
+            e.title_len = len;
+        }
+        out.push(e);
+        pos = i + 1;
+    }
+    out
+}
+
+/// Writes every entry's (artist, title): in place when it fits, else made room for (a
+/// multiple of 4 bytes, so the tables after stay aligned) with every pointer past it moved.
+fn write_box_names(data: &[u8], names: &[(String, String)]) -> Result<Vec<u8>, String> {
+    let entries = box_entries(data);
+    if entries.len() != names.len() {
+        return Err("music_musicboxdata.bin isn't laid out as expected".into());
+    }
+    let find = |needle: &[u8]| data.windows(needle.len()).position(|w| w == needle);
+    let data_start = find(b"Artist\0").ok_or("music_musicboxdata.bin has no song names")?;
+    let old_size = data.len();
+    let mut d = data.to_vec();
+    let rd = |d: &[u8], i: usize| u32::from_be_bytes(d[i..i + 4].try_into().unwrap()) as usize;
+    let is_ptr = |v: usize| (data_start..old_size).contains(&v);
+
+    // Some entries point one byte early (at the name's zero), so the game shows no artist: fix those.
+    let ptrs: std::collections::BTreeSet<usize> = (0..old_size.saturating_sub(3)).step_by(4).map(|i| rd(&d, i)).filter(|&v| is_ptr(v)).collect();
+    for e in &entries {
+        let a = e.artist_at;
+        if a > 0 && !ptrs.contains(&a) && ptrs.contains(&(a - 1)) && a - 1 >= data_start {
+            if let Some(i) = (0..old_size.saturating_sub(3)).step_by(4).find(|&i| rd(&d, i) == a - 1) {
+                d[i..i + 4].copy_from_slice(&(a as u32).to_be_bytes());
+            }
+        }
+    }
+
+    let bytes = |text: &str, room: usize| {
+        let mut raw = text.as_bytes().to_vec();
+        raw.push(0);
+        if raw.len() > room {
+            let grow = (raw.len() - room).div_ceil(4) * 4;
+            raw.resize(room + grow, 0);
+        }
+        raw
+    };
+    let mut ops: Vec<(usize, usize, Vec<u8>)> = Vec::new();
+    for (e, (artist, title)) in entries.iter().zip(names) {
+        if *artist != e.artist {
+            ops.push((e.artist_at, e.artist_len, bytes(artist, e.artist_len)));
+        }
+        if let (Some(at), true) = (e.title_at, *title != e.title) {
+            ops.push((at, e.title_len, bytes(title, e.title_len)));
+        }
+    }
+    // How far a pointer to each old position moves.
+    let mut shift = vec![0usize; old_size + 1];
+    for (at, room, new) in &ops {
+        if new.len() > *room && at + room <= old_size {
+            shift[at + room] += new.len() - room;
+        }
+    }
+    for x in 1..=old_size {
+        shift[x] += shift[x - 1];
+    }
+    ops.sort_by(|a, b| b.0.cmp(&a.0));
+    for (at, room, new) in &ops {
+        let mut piece = new.clone();
+        if piece.len() < *room {
+            piece.resize(*room, 0);
+        }
+        d.splice(*at..*at + *room, piece);
+    }
+    for i in (0..d.len().saturating_sub(3)).step_by(4) {
+        let v = rd(&d, i);
+        if is_ptr(v) && shift[v] != 0 {
+            d[i..i + 4].copy_from_slice(&((v + shift[v]) as u32).to_be_bytes());
+        }
+    }
+    Ok(d)
 }
 
 /// Files copied off a disc can be read-only, which stops them being replaced on Windows.
@@ -703,6 +871,24 @@ mod tests {
         assert!((m.seconds - 1.0).abs() < 1e-9);
         assert!((m.peak_db + 6.02).abs() < 0.01, "{m:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+
+    #[test]
+    fn music_box_names_match_hecks_replacer() {
+        let (Ok(stock), Ok(heck)) = (std::fs::read("/tmp/box_stock.bin"), std::fs::read("/tmp/box_heck.bin")) else { return };
+        let want: Vec<(String, String)> = box_entries(&heck).into_iter().map(|e| (e.artist, e.title)).collect();
+        let made = write_box_names(&stock, &want).unwrap();
+        let got: Vec<(String, String)> = box_entries(&made).into_iter().map(|e| (e.artist, e.title)).collect();
+        assert_eq!(got, want);
+        eprintln!("made {} heck {} same {}", made.len(), heck.len(), made == heck);
+        // A longer name than there's room for.
+        let mut long = want.clone();
+        long[3].1 = "A very long song title that will not fit in the old room at all".into();
+        let grown = write_box_names(&stock, &long).unwrap();
+        assert_eq!(grown.len() % 4, stock.len() % 4);
+        let back: Vec<(String, String)> = box_entries(&grown).into_iter().map(|e| (e.artist, e.title)).collect();
+        assert_eq!(back, long);
     }
 
 }

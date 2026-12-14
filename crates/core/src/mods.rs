@@ -398,6 +398,16 @@ fn remove_locked(install: &Path) {
     let _ = std::fs::remove_file(manifest(install));
 }
 
+/// Whether `rel` (a `_mods` path, e.g. "audio/music/music_samples.sbs") was laid down by a mod.
+pub fn laid_by_mods(install: &Path, rel: &str) -> bool {
+    std::fs::read_to_string(manifest(install)).map(|t| t.lines().any(|l| l.eq_ignore_ascii_case(rel))).unwrap_or(false)
+}
+
+/// Where a pack's file a mod covered is kept while mods are laid down.
+pub fn covered_file(install: &Path, rel: &str) -> Option<PathBuf> {
+    join_rel(&covered_dir(install), rel)
+}
+
 /// Whether mods are laid down now.
 pub fn mods_applied(install: &Path) -> bool {
     manifest(install).is_file()

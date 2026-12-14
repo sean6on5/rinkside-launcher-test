@@ -4,7 +4,7 @@
 //! (big-endian u32 at 0x1C), then that many big-endian u32 offsets into the
 //! .sbs, last in the file, in .sbs order.
 //!
-//! The game's own music is `_compiled/audio/music`; RinkSide's picture packs
+//! The game's own music is `_compiled/audio/music`; RinkSide's packs
 //! bring their own (`_mods/audio/music`, the "music" chunk). The songs the
 //! player puts in go into the "My music" mod (`<install>/mods/my-music`), a
 //! copy of those two files with the new streams in place and the moved
@@ -53,15 +53,59 @@ pub struct Slot {
     pub changed: bool,
 }
 
-/// Where the music is before the player's songs: RinkSide's packs' copy, else the game's own.
-/// (Mods must be out of `_mods`: `mods::remove_mods`.)
+/// Where the music is before the player's songs: RinkSide's own music (kept by the
+/// launcher, see `keep_rinkside_music`), else the game's own.
 pub fn base_dir(install: &Path) -> PathBuf {
-    let data = crate::packs::game_data_dir(install);
-    let packs = data.join("_mods").join("audio").join("music");
-    if packs.join(SBS).is_file() && packs.join(SBR).is_file() {
-        packs
+    keep_rinkside_music(install);
+    let kept = rinkside_dir(install);
+    if kept.join(SBS).is_file() && kept.join(SBR).is_file() {
+        kept
     } else {
-        data.join("_compiled").join("audio").join("music")
+        crate::packs::game_data_dir(install).join("_compiled").join("audio").join("music")
+    }
+}
+
+/// The launcher's copy of the music RinkSide ships (its packs' `_mods/audio/music`), so
+/// a song can go back to RinkSide's even while the packs are out (2014-15 rosters) or
+/// the "My music" mod is laid over them.
+fn rinkside_dir(install: &Path) -> PathBuf {
+    install.join("rinkside-music")
+}
+
+/// Keeps a copy of RinkSide's music whenever `_mods/audio/music` has it: the files there
+/// that no mod laid down (or the ones a mod covered). Hard links when it can.
+pub fn keep_rinkside_music(install: &Path) {
+    let mods = crate::packs::game_data_dir(install).join("_mods");
+    let rel = |f: &str| format!("audio/music/{f}");
+    let source = |f: &str| -> Option<PathBuf> {
+        if crate::mods::laid_by_mods(install, &rel(f)) {
+            crate::mods::covered_file(install, &rel(f)).filter(|p| p.is_file())
+        } else {
+            Some(mods.join("audio").join("music").join(f)).filter(|p| p.is_file())
+        }
+    };
+    let (Some(sbs), Some(sbr)) = (source(SBS), source(SBR)) else { return };
+    let kept = rinkside_dir(install);
+    let same = |a: &Path, b: &Path| match (std::fs::metadata(a), std::fs::metadata(b)) {
+        (Ok(x), Ok(y)) => x.len() == y.len() && x.modified().ok() == y.modified().ok(),
+        _ => false,
+    };
+    let mut files = vec![(SBS, sbs), (SBR, sbr)];
+    if let Some(b) = source(BOX) {
+        files.push((BOX, b));
+    }
+    if files.iter().all(|(f, src)| same(src, &kept.join(f))) {
+        return;
+    }
+    if std::fs::create_dir_all(&kept).is_err() {
+        return;
+    }
+    for (f, src) in files {
+        let to = kept.join(f);
+        let _ = std::fs::remove_file(&to);
+        if std::fs::hard_link(&src, &to).is_err() && std::fs::copy(&src, &to).is_err() {
+            crate::launcher_log::line(format!("music: couldn't keep a copy of RinkSide's {f}"));
+        }
     }
 }
 
@@ -871,6 +915,43 @@ mod tests {
         std::fs::create_dir_all(&game).unwrap();
         std::fs::write(game.join(SBS), sbs).unwrap();
         std::fs::write(game.join(SBR), sbr).unwrap();
+    }
+
+    #[test]
+    fn restores_to_rinkside_music_even_under_my_music() {
+        let dir = std::env::temp_dir().join(format!("rinkside-music-rs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        bank(&dir);
+        // RinkSide's packs bring their own music into _mods: the same bank, song 2 longer.
+        let packs = dir.join("game/_mods/audio/music");
+        std::fs::create_dir_all(&packs).unwrap();
+        let game = dir.join("game/_compiled/audio/music");
+        let mut sbs = std::fs::read(game.join(SBS)).unwrap();
+        sbs.extend(song(4, 16));
+        let mut sbr = std::fs::read(game.join(SBR)).unwrap();
+        sbr[0x1F] = 4;
+        sbr.extend((sbs.len() as u32 - 16).to_be_bytes());
+        std::fs::write(packs.join(SBS), &sbs).unwrap();
+        std::fs::write(packs.join(SBR), &sbr).unwrap();
+        assert_eq!(list_slots(&dir).unwrap().len(), 4);
+        let mut changes = BTreeMap::new();
+        changes.insert(1, Some(NewSong { data: song(9, 70), title: "New song".into(), artist: String::new() }));
+        replace_slots(&dir, &changes).unwrap();
+        // My music laid over RinkSide's (as apply_mods does), then the packs go (2014-15 rosters).
+        let plan = crate::mods::Plan { enabled: vec![MOD_ID], roster_mod: "" };
+        crate::mods::apply_mods(&dir, &plan).unwrap();
+        assert!(base_dir(&dir).ends_with("rinkside-music"));
+        crate::mods::remove_mods(&dir);
+        std::fs::remove_file(packs.join(SBS)).unwrap();
+        std::fs::remove_file(packs.join(SBR)).unwrap();
+        let mut back = BTreeMap::new();
+        back.insert(1, None);
+        replace_slots(&dir, &back).unwrap();
+        let out = dir.join("x.sps");
+        extract_slot(&dir, 1, false, &out).unwrap();
+        assert_eq!(std::fs::read(&out).unwrap(), song(2, 48));
+        assert_eq!(list_slots(&dir).unwrap().len(), 4); // RinkSide's bank, not the game's
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

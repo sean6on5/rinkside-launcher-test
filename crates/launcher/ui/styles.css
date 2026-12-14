@@ -796,3 +796,11 @@ h3 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2
 #rosMods { margin-top: 0; }
 #rosLoad { margin-top: 6px; }
 .mod-row { border-bottom: 1px solid var(--rule); }
+
+/* Music page */
+.music-filters { margin-top: 8px; }
+.music-player { position: sticky; top: 0; z-index: 2; display: grid; gap: 10px; margin-top: 18px; padding: 16px; border-radius: 14px; background: var(--hover); }
+.music-player audio { width: 100%; }
+.music-player .txt b { font-size: 15px; }
+.music-player .txt small { display: block; color: var(--ink-3); font-size: 12.5px; }
+.music-row { gap: 10px; border-bottom: 1px solid var(--rule); }

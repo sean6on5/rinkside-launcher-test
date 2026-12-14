@@ -19,7 +19,7 @@ path = "src/main.rs"
 rinkside-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tauri.workspace = true
+tauri = { workspace = true, features = ["protocol-asset"] }
 tauri-plugin-dialog.workspace = true
 open.workspace = true
 

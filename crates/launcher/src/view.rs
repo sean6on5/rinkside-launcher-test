@@ -145,6 +145,24 @@ pub struct View {
     pub roster_mod: String,
     pub rosters_busy: bool,
 
+    // --- Music (game/audio/music) ---
+    /// Every song slot, with the song in it now; empty when the game's music can't be read.
+    pub music_slots: Vec<rinkside_core::music::Slot>,
+    /// Why the music can't be read ("" when it can).
+    pub music_error: String,
+    /// Converting, decoding or writing songs.
+    pub music_busy: bool,
+    pub music_status: String,
+    /// A .wav to play now (a path; the window plays it) and what it is. Changes for every new one.
+    pub music_preview: String,
+    pub music_preview_label: String,
+    /// A converted song waiting to go in: its name ("" for none) and the slots it would replace.
+    pub music_staged: String,
+    pub music_staged_slots: Vec<usize>,
+    /// Songs can be converted from .wav here (Windows: sx.exe runs).
+    pub music_wav_ok: bool,
+    pub music_sx: String,
+
     // --- Mods ---
     pub mods: Vec<ModRow>,
     /// Adding or removing a mod.

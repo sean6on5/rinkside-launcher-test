@@ -27,6 +27,7 @@
       <button type="button" data-page="Profile" data-label="Profile">Profile</button>
       <button type="button" data-page="Install" data-label="Install">Install</button>
       <button type="button" data-page="Mods" data-label="Mods">Mods</button>
+      <button type="button" data-page="Music" data-label="Music">Music</button>
       <button type="button" data-page="Settings" data-label="Settings">Settings</button>
       <span class="tab-ink" id="tabInk" aria-hidden="true"></span>
     </nav>
@@ -254,6 +255,41 @@
               <p class="fine" id="modsEmpty">No mods yet. A mod is a folder with the game's own folders inside (db, fe, rendering, audio ...) holding the files it replaces, like the Xbox 360 files the PS3-to-360 converter writes.</p>
             </section>
             <p class="fine">A mod's rosters (its db folder) are used only when you pick them on the Install page's Rosters card, or with "Use its rosters" here. Online games use RinkSide's rosters; the rest of a mod still applies.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Music: the game's songs (audio/music), each slot replaceable -->
+      <section class="page" data-page="Music" hidden>
+        <div class="inner">
+          <h1 class="title">Music</h1>
+          <p class="lede">Listen to every song in the game and swap in your own. Pick a .wav (converted for you) or an already converted .sps, listen to it, then put it in.</p>
+          <p class="body-text" id="musicNoInstall">Install the game first.</p>
+          <div id="musicBox">
+            <div class="btn-row" id="musicTabs"></div>
+            <div class="btn-row music-filters" id="musicFilters"></div>
+            <div class="music-player" id="musicPlayer" hidden>
+              <div class="txt"><b id="musicNow"></b><small id="musicStatus"></small></div>
+              <audio id="musicAudio" controls preload="auto"></audio>
+              <div class="btn-row" id="musicStagedBtns" hidden>
+                <button type="button" class="btn small" id="musicPutIn"><span>Put it in</span></button>
+                <button type="button" class="btn line small" id="musicCancel"><span>Cancel</span></button>
+              </div>
+            </div>
+            <p class="fine" id="musicBusyLine" hidden></p>
+            <p class="banner" id="musicError" hidden></p>
+            <section class="sec"><div id="musicList"></div></section>
+            <section class="sec">
+              <h2>Tools</h2>
+              <div class="row">
+                <div class="txt"><b>EA Sound eXchange (sx.exe)</b><small id="musicSxNote"></small></div>
+                <button type="button" class="btn line small" id="musicSx">Choose sx.exe</button>
+              </div>
+              <div class="row">
+                <div class="txt"><b>RinkSide's songs</b><small>Takes all your songs out (the My music mod) and goes back to RinkSide's music. Your .wav and .sps files aren't touched.</small></div>
+                <button type="button" class="btn line small danger" id="musicRestoreAll">Restore all</button>
+              </div>
+            </section>
           </div>
         </div>
       </section>

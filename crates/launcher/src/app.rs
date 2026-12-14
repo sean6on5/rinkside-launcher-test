@@ -18,7 +18,7 @@ use rinkside_core::config::Config;
 use rinkside_core::game_settings::GameSettings;
 use rinkside_core::http::{self, Body, HttpResult};
 use rinkside_core::runner::{self, Runner};
-use rinkside_core::{launch, launcher_log, mods, mover, packs, paths, updater};
+use rinkside_core::{launch, launcher_log, mods, mover, music, packs, paths, updater};
 
 use crate::gmc_leagues;
 use crate::gmc_roster;
@@ -82,6 +82,17 @@ impl LaunchPrep {
     }
 }
 
+/// What a Music page job finished with.
+enum MusicDone {
+    Slots(Vec<music::Slot>),
+    /// A .wav to play, and what it is.
+    Preview(PathBuf, String),
+    /// A converted song (.sps), its name, the slots it's for, and its .wav to play.
+    Staged(PathBuf, String, Vec<usize>, PathBuf),
+    /// Songs written: what to say, and the slots now.
+    Written(String, Vec<music::Slot>),
+}
+
 pub struct App {
     cfg: Config,
     exe_dir: PathBuf,
@@ -102,6 +113,14 @@ pub struct App {
     art_total: Arc<AtomicI32>,
     /// Adding or removing a mod in the library: what to tell the player, or what went wrong.
     mods_job: Job<Result<String, String>>,
+    /// The Music page's work: reading the songs, converting, playing, writing.
+    music_job: Job<Result<MusicDone, String>>,
+    /// The slots the next picked song goes into.
+    music_targets: Vec<usize>,
+    /// A converted song waiting for "Put it in": the .sps, its name, its slots.
+    music_staged: Option<(PathBuf, String, Vec<usize>)>,
+    music_read: bool,
+    preview_n: u32,
     /// The library as last read (mods::list_mods); None to read it again.
     mods_list: Option<Vec<mods::ModInfo>>,
     report: Job<HttpResult>,
@@ -255,6 +274,11 @@ impl App {
             art_done: Arc::default(),
             art_total: Arc::default(),
             mods_job: Job::default(),
+            music_job: Job::default(),
+            music_targets: Vec::new(),
+            music_staged: None,
+            music_read: false,
+            preview_n: 0,
             mods_list: None,
             report: Job::default(),
             crash_upload: Job::default(),
@@ -813,6 +837,182 @@ impl App {
             .collect()
     }
 
+    // -------------------------------------------------------------- music --
+
+    fn music_tools(&self) -> PathBuf {
+        paths::config_dir().join("tools")
+    }
+
+    /// A new file to decode a preview into (a new name each time, so the window reloads it).
+    fn next_preview(&mut self) -> PathBuf {
+        self.preview_n += 1;
+        let dir = paths::config_dir().join("music-preview");
+        // Earlier previews go; the one playing may still be open on Windows (then it stays).
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for e in entries.flatten() {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+        dir.join(format!("preview-{}-{}.wav", std::process::id(), self.preview_n))
+    }
+
+    fn music_can_change(&mut self) -> bool {
+        if self.cfg.install_dir.is_empty() {
+            self.toast("Install the game first");
+            return false;
+        }
+        if self.game_running() || self.busy_with_game_files() {
+            self.toast("Close the game and wait for the downloads first");
+            return false;
+        }
+        true
+    }
+
+    fn read_music(&mut self) {
+        if self.cfg.install_dir.is_empty() || self.music_job.busy() {
+            return;
+        }
+        self.music_read = true;
+        let install = self.install_path();
+        self.music_job.run(move || {
+            // RinkSide's music under the player's: mods out of _mods (back on at Play).
+            mods::remove_mods(&install);
+            music::list_slots(&install).map(MusicDone::Slots)
+        });
+    }
+
+    /// Plays slot `index` (`disc`: the disc's song in it).
+    fn play_slot(&mut self, index: usize, disc: bool) {
+        if self.cfg.install_dir.is_empty() || self.music_job.busy() {
+            return;
+        }
+        let (install, tools, out) = (self.install_path(), self.music_tools(), self.next_preview());
+        let label = self
+            .view
+            .music_slots
+            .get(index)
+            .map(|s| if disc { format!("{} (RinkSide's)", s.base_song) } else { s.song.clone() })
+            .unwrap_or_default();
+        self.view.music_status = "Getting the song ready to play...".into();
+        self.music_job.run(move || {
+            let vgm = music::find_vgmstream(&tools).map(Ok).unwrap_or_else(|| music::fetch_vgmstream(&tools))?;
+            let sps = out.with_extension("sps");
+            mods::remove_mods(&install);
+            music::extract_slot(&install, index, disc, &sps)?;
+            music::decode(&vgm, &sps, &out)?;
+            let _ = std::fs::remove_file(&sps);
+            Ok(MusicDone::Preview(out, label))
+        });
+    }
+
+    /// Converts the picked song (a .wav with sx.exe, or an .sps as it is) and plays it, waiting to go in.
+    fn stage_song(&mut self, file: PathBuf) {
+        if self.music_targets.is_empty() || self.music_job.busy() {
+            return;
+        }
+        let is_wav = file.extension().map(|e| e.eq_ignore_ascii_case("wav")).unwrap_or(false);
+        if is_wav && (!cfg!(windows) || self.cfg.sx_path.is_empty()) {
+            if cfg!(windows) {
+                self.toast("Choose EA's Sound eXchange (sx.exe) first, then pick the song again");
+                self.pick_file("sx", "Choose sx.exe (EA Sound eXchange)", "sx.exe", &["exe"]);
+            } else {
+                self.toast("Converting .wav songs needs Windows for now; pick an already converted .sps");
+            }
+            return;
+        }
+        let name = file
+            .file_stem()
+            .map(|s| s.to_string_lossy().replace("_converted.sps", "").replace("_converted", ""))
+            .unwrap_or_default();
+        let (sx, tools, out) = (PathBuf::from(&self.cfg.sx_path), self.music_tools(), self.next_preview());
+        let targets = self.music_targets.clone();
+        self.view.music_status = if is_wav { format!("Converting {name}...") } else { format!("Reading {name}...") };
+        self.music_job.run(move || {
+            let sps = out.with_extension("sps");
+            if is_wav {
+                music::encode_wav(&sx, &file, &sps)?;
+            } else {
+                std::fs::create_dir_all(sps.parent().unwrap()).map_err(|e| e.to_string())?;
+                std::fs::copy(&file, &sps).map_err(|e| format!("can't read {}: {e}", file.display()))?;
+            }
+            let keep = sps.with_file_name(format!("staged-{}.sps", std::process::id()));
+            std::fs::rename(&sps, &keep).map_err(|e| e.to_string())?;
+            let vgm = music::find_vgmstream(&tools).map(Ok).unwrap_or_else(|| music::fetch_vgmstream(&tools))?;
+            music::decode(&vgm, &keep, &out)?;
+            Ok(MusicDone::Staged(keep, name, targets, out))
+        });
+    }
+
+    /// Writes the songs in (`song` None: the disc's songs back into `slots`).
+    fn write_songs(&mut self, slots: Vec<usize>, song: Option<(PathBuf, String)>) {
+        if !self.music_can_change() {
+            return;
+        }
+        let install = self.install_path();
+        self.view.music_status = "Writing the game's music...".into();
+        self.music_job.run(move || {
+            let data = match &song {
+                Some((path, name)) => Some((std::fs::read(path).map_err(|e| e.to_string())?, name.clone())),
+                None => None,
+            };
+            let changes: BTreeMap<usize, music::Replacement> = slots.iter().map(|&i| (i, data.clone())).collect();
+            mods::remove_mods(&install);
+            music::replace_slots(&install, &changes)?;
+            let note = match &song {
+                Some((_, name)) => format!("{name} is in the game"),
+                None => "Back to RinkSide's song".into(),
+            };
+            Ok(MusicDone::Written(note, music::list_slots(&install)?))
+        });
+    }
+
+    fn finish_music(&mut self) {
+        let Some(r) = self.music_job.take() else { return };
+        self.view.music_status.clear();
+        match r {
+            Ok(MusicDone::Slots(slots)) => {
+                self.view.music_slots = slots;
+                self.view.music_error.clear();
+            }
+            Ok(MusicDone::Preview(wav, label)) => {
+                self.view.music_preview = wav.to_string_lossy().into_owned();
+                self.view.music_preview_label = label;
+            }
+            Ok(MusicDone::Staged(sps, name, slots, wav)) => {
+                self.view.music_preview = wav.to_string_lossy().into_owned();
+                self.view.music_preview_label = format!("{name} (converted, not in the game yet)");
+                self.music_staged = Some((sps, name, slots));
+            }
+            Ok(MusicDone::Written(note, slots)) => {
+                self.view.music_slots = slots;
+                self.mods_list = None; // the "My music" mod came or went
+                self.music_staged = None;
+                self.toast(note);
+            }
+            Err(e) => {
+                if self.view.music_slots.is_empty() {
+                    self.view.music_error = e.clone();
+                }
+                self.toast(format!("Music: {e}"));
+            }
+        }
+    }
+
+    /// Opens the system's file picker for one kind of file; the choice lands in `picked`.
+    fn pick_file(&self, kind: &'static str, title: &str, filter: &str, exts: &[&str]) {
+        let Some(h) = &self.handle else { return };
+        let mut dialog = h.dialog().file().set_title(title).add_filter(filter, exts);
+        if let Some(w) = h.get_webview_window("main") {
+            dialog = dialog.set_parent(&w);
+        }
+        let slot = Arc::clone(&self.picked);
+        dialog.pick_file(move |p: Option<FilePath>| {
+            if let Some(path) = p.and_then(|p| p.into_path().ok()) {
+                *slot.lock().unwrap() = Some((kind.to_string(), path));
+            }
+        });
+    }
+
     // ------------------------------------------------------------ install --
 
     /// Downloads, an update or a move write into the game folder.
@@ -823,6 +1023,7 @@ impl App {
             || self.moving.busy()
             || self.update.busy()
             || self.mods_job.busy()
+            || self.music_job.busy()
     }
 
     /// Moves the game into the folder the player picked (mover::target_for).
@@ -1603,6 +1804,52 @@ impl App {
                 }
             }
 
+            "music_read" => self.read_music(),
+            "music_play" => self.play_slot(int("index") as usize, flag("disc")),
+            "music_stop" => self.view.music_preview.clear(),
+            "music_pick" => {
+                let slots: Vec<usize> = args
+                    .get("slots")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Value::as_u64).map(|i| i as usize).collect())
+                    .unwrap_or_default();
+                if !slots.is_empty() && self.music_can_change() {
+                    self.music_targets = slots;
+                    let exts: &[&str] = if cfg!(windows) { &["wav", "sps"] } else { &["sps"] };
+                    self.pick_file("song", "Choose a song (.wav, or a converted .sps)", "Songs", exts);
+                }
+            }
+            "music_put_in" => {
+                if let Some((sps, name, slots)) = self.music_staged.clone() {
+                    self.write_songs(slots, Some((sps, name)));
+                }
+            }
+            "music_cancel" => {
+                self.music_staged = None;
+                self.view.music_preview.clear();
+            }
+            "music_restore" => {
+                let slots: Vec<usize> = args
+                    .get("slots")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Value::as_u64).map(|i| i as usize).collect())
+                    .unwrap_or_default();
+                if !slots.is_empty() {
+                    self.write_songs(slots, None);
+                }
+            }
+            "music_restore_all" => {
+                if self.music_can_change() {
+                    let install = self.install_path();
+                    self.music_job.run(move || {
+                        mods::remove_mods(&install);
+                        music::restore_all(&install)?;
+                        Ok(MusicDone::Written("All songs are back to RinkSide's".into(), music::list_slots(&install)?))
+                    });
+                }
+            }
+            "music_choose_sx" => self.pick_file("sx", "Choose sx.exe (EA Sound eXchange)", "sx.exe", &["exe"]),
+
             "play_online" => self.start_game(true),
             "play_offline" => self.start_game(false),
             "report_problem" => self.report_problem(),
@@ -1721,6 +1968,12 @@ impl App {
                 }
                 "move" => self.start_move(&path),
                 "mod" => self.add_mod(path, false),
+                "song" => self.stage_song(path),
+                "sx" => {
+                    self.cfg.sx_path = text;
+                    self.cfg.save();
+                    self.toast("sx.exe set - pick your .wav again");
+                }
                 "roster_folder" => self.add_mod(path, true),
                 "proton_dir" => {
                     self.view.proton_dir = text.clone();
@@ -1856,6 +2109,15 @@ impl App {
         self.view.classic_rosters = self.cfg.classic_rosters;
         self.view.roster_mod = if self.cfg.classic_rosters { self.cfg.roster_mod.clone() } else { String::new() };
         self.finish_mods_job();
+        self.finish_music();
+        if self.view.page == "Music" && !self.music_read && self.cfg.installed() {
+            self.read_music();
+        }
+        self.view.music_busy = self.music_job.busy();
+        self.view.music_staged = self.music_staged.as_ref().map(|s| s.1.clone()).unwrap_or_default();
+        self.view.music_staged_slots = self.music_staged.as_ref().map(|s| s.2.clone()).unwrap_or_default();
+        self.view.music_wav_ok = cfg!(windows);
+        self.view.music_sx = self.cfg.sx_path.clone();
         self.view.mods_busy = self.mods_job.busy();
         self.view.mods = self.mods_view();
         self.view.rosters_busy = self.roster.busy() || self.art.busy();

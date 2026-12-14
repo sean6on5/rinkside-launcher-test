@@ -683,6 +683,109 @@
   $("#modsOpen").addEventListener("click", () => call("mods_open_folder"));
   $("#modsRefresh").addEventListener("click", () => call("mods_refresh"));
 
+  // --- Music ----------------------------------------------------------------------
+
+  const ARENA = ["Intro Music", "Team Goal Music", "Shared Goal Music", "Away Goal Music", "General Arena Music", "Organ", "Anthems", "NHL 94 Mode Music", "Other"];
+  let musicTab = "Menu Music", musicFilter = "All", lastPreview = "";
+  const audio = $("#musicAudio");
+  // Menu songs sit in 3 or 4 slots each (they play in different situations): one row per song.
+  function musicRows() {
+    const slots = S.music_slots || [];
+    if (musicTab === "Menu Music") {
+      const groups = new Map();
+      for (const s of slots.filter((s) => s.category === "Menu Music")) {
+        const g = groups.get(s.description) || { title: s.description, slots: [] };
+        g.slots.push(s);
+        groups.set(s.description, g);
+      }
+      return [...groups.values()];
+    }
+    return slots.filter((s) => s.category !== "Menu Music" && (musicFilter === "All" || s.category === musicFilter))
+      .map((s) => ({ title: s.description || "Slot " + s.index, sub: s.category, slots: [s] }));
+  }
+  function renderMusic() {
+    show($("#musicNoInstall"), !S.installed);
+    show($("#musicBox"), S.installed);
+    const busy = S.music_busy, locked = busy || S.game_running;
+    rebuild($("#musicTabs"), musicTab, () => ["Menu Music", "Arena Music"].map((t) =>
+      `<button type="button" class="btn small ${(t === "Menu Music") === (musicTab === "Menu Music") ? "" : "line"}" data-music-tab="${t}">${t}</button>`).join(""));
+    show($("#musicFilters"), musicTab !== "Menu Music");
+    rebuild($("#musicFilters"), musicFilter, () => ["All", ...ARENA].map((f) =>
+      `<button type="button" class="btn small ${f === musicFilter ? "" : "ghost"}" data-music-filter="${f}">${f}</button>`).join(""));
+    setText($("#musicError"), S.music_error ? "Couldn't read the game's music: " + S.music_error : "");
+    show($("#musicError"), !!S.music_error);
+    show($("#musicBusyLine"), busy && !!S.music_status);
+    setText($("#musicBusyLine"), S.music_status);
+
+    // The player: what was decoded last, and a converted song waiting to go in.
+    show($("#musicPlayer"), !!S.music_preview || !!S.music_staged);
+    setText($("#musicNow"), S.music_staged ? `${S.music_staged}: ready for ${S.music_staged_slots.length} slot${S.music_staged_slots.length === 1 ? "" : "s"}` : S.music_preview_label);
+    setText($("#musicStatus"), S.music_staged ? "Listen, then put it in the game or cancel." : "");
+    show($("#musicStagedBtns"), !!S.music_staged);
+    $("#musicPutIn").disabled = locked;
+    if (S.music_preview !== lastPreview) {
+      lastPreview = S.music_preview;
+      if (lastPreview && TAURI) {
+        audio.src = TAURI.core.convertFileSrc(lastPreview);
+        audio.play().catch(() => {});
+      } else {
+        audio.pause();
+        audio.removeAttribute("src");
+      }
+    }
+
+    const rows = musicRows();
+    rebuild($("#musicList"), JSON.stringify([rows, locked, musicTab, musicFilter]), () => rows.length === 0
+      ? `<p class="fine">${(S.music_slots || []).length ? "Nothing here." : (busy ? "Reading the game's music..." : "")}</p>`
+      : rows.map((r) => {
+        const s0 = r.slots[0];
+        const ids = JSON.stringify(r.slots.map((s) => s.index));
+        const changed = r.slots.some((s) => s.changed);
+        const now = s0.song || (changed ? "A song of your own" : s0.base_song || r.title);
+        const was = changed ? (s0.base_song || r.title) : r.title;
+        const where = r.slots.length > 1 ? `${r.slots.length} slots (each plays in a different situation)` : (r.sub || "");
+        return `<div class="row compact music-row" data-slots='${ids}' data-index="${s0.index}">
+          <div class="txt"><b>${esc(now)}</b><small>${[changed ? "Replaces: " + was : (was !== now ? "Originally: " + was : ""), where].filter(Boolean).map(esc).join(" \u00b7 ")}</small></div>
+          <button type="button" class="btn ghost small" data-music-play ${busy ? "disabled" : ""}>Play</button>
+          ${changed ? `<button type="button" class="btn ghost small" data-music-play-disc ${busy ? "disabled" : ""}>Play RinkSide's</button>` : ""}
+          <button type="button" class="btn line small" data-music-pick ${locked ? "disabled" : ""}>Replace</button>
+          ${changed ? `<button type="button" class="btn ghost small danger" data-music-restore ${locked ? "disabled" : ""}>Restore</button>` : ""}
+        </div>`;
+      }).join(""));
+    setText($("#musicSxNote"), S.music_wav_ok
+      ? (S.music_sx ? "Converts .wav songs: " + S.music_sx : "Converts .wav songs for the game. It comes with the Soundtrack Editing Toolkit. Without it, pick converted .sps songs.")
+      : "Converting .wav songs needs Windows for now. Pick converted .sps songs instead.");
+    $("#musicSx").disabled = !S.music_wav_ok;
+    $("#musicRestoreAll").disabled = locked;
+  }
+  $("#musicTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-music-tab]"); if (b) { musicTab = b.dataset.musicTab; render(); } });
+  $("#musicFilters").addEventListener("click", (e) => { const b = e.target.closest("[data-music-filter]"); if (b) { musicFilter = b.dataset.musicFilter; render(); } });
+  $("#musicList").addEventListener("click", (e) => {
+    const row = e.target.closest("[data-slots]");
+    const b = e.target.closest("button");
+    if (!row || !b || b.disabled) return;
+    const slots = JSON.parse(row.dataset.slots), index = Number(row.dataset.index);
+    if (b.hasAttribute("data-music-play")) call("music_play", { index, disc: false });
+    else if (b.hasAttribute("data-music-play-disc")) call("music_play", { index, disc: true });
+    else if (b.hasAttribute("data-music-pick")) call("music_pick", { slots });
+    else if (b.hasAttribute("data-music-restore")) call("music_restore", { slots });
+  });
+  $("#musicPutIn").addEventListener("click", () => { audio.pause(); call("music_put_in"); });
+  $("#musicCancel").addEventListener("click", () => { audio.pause(); call("music_cancel"); });
+  $("#musicSx").addEventListener("click", () => call("music_choose_sx"));
+  let restoreArmed = false;
+  $("#musicRestoreAll").addEventListener("click", () => {
+    if (!restoreArmed) {
+      restoreArmed = true;
+      setText($("#musicRestoreAll"), "Click again to restore all");
+      setTimeout(() => { restoreArmed = false; setText($("#musicRestoreAll"), "Restore all"); }, 4000);
+      return;
+    }
+    restoreArmed = false;
+    setText($("#musicRestoreAll"), "Restore all");
+    call("music_restore_all");
+  });
+
   // --- Account ------------------------------------------------------------------
 
   let creating = false;
@@ -1238,6 +1341,7 @@
     renderLobbies();
     renderInstall();
     renderMods();
+    renderMusic();
     renderAccount();
     renderProfile();
     renderSettings();

@@ -60,6 +60,8 @@ pub struct Config {
     /// The mods in the library, in load order (the last wins a file), and
     /// whether each is switched on. Mods not listed yet are added at the end, off.
     pub mods: Vec<(String, bool)>,
+    /// EA's Sound eXchange (sx.exe), which converts .wav songs for the Music page; "" until picked.
+    pub sx_path: String,
     /// Install the server's release on start (off: a local build stays).
     pub auto_update: bool,
     /// Linux: how the game starts. "auto", or the path of a Proton `proton`
@@ -90,6 +92,7 @@ impl Default for Config {
             classic_rosters: false,
             roster_mod: String::new(),
             mods: Vec::new(),
+            sx_path: String::new(),
             auto_update: true,
             runner: "auto".into(),
             proton_dir: String::new(),
@@ -136,6 +139,7 @@ impl Config {
         take_str("proton_dir", &mut cfg.proton_dir);
         take_str("theme", &mut cfg.theme);
         take_str("roster_mod", &mut cfg.roster_mod);
+        take_str("sx_path", &mut cfg.sx_path);
         if let Some(Value::Array(list)) = map.remove("mods") {
             cfg.mods = list
                 .iter()
@@ -186,6 +190,7 @@ impl Config {
             "latest_art": self.latest_art,
             "classic_rosters": self.classic_rosters,
             "roster_mod": self.roster_mod,
+            "sx_path": self.sx_path,
             "mods": self.mods.iter().map(|(id, on)| json!({"id": id, "on": on})).collect::<Vec<_>>(),
             "auto_update": self.auto_update,
             "runner": self.runner,

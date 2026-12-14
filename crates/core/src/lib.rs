@@ -11,6 +11,7 @@ pub mod launch;
 pub mod launch_diagnosis;
 pub mod launcher_log;
 pub mod mods;
+pub mod music;
 pub mod mover;
 pub mod packs;
 pub mod paths;

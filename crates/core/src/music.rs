@@ -456,7 +456,8 @@ pub fn edit_wav(input: &Path, out: &Path, start: f64, end: f64, gain_db: f64) ->
     let gain = 10f64.powf(gain_db / 20.0) as f32;
     let fade = (rate * 0.02) as u64; // 20 ms
     let frames = last - first;
-    let bytes = frames * 2 * wav.channels as u64;
+    // Always 16-bit stereo, as sx.exe takes it: mono doubled, more channels down to the first two.
+    let bytes = frames * 4;
     if bytes > u32::MAX as u64 - 64 {
         return Err("that song is too long".into());
     }
@@ -467,10 +468,10 @@ pub fn edit_wav(input: &Path, out: &Path, start: f64, end: f64, gain_db: f64) ->
     head.extend_from_slice(b"WAVEfmt ");
     head.extend_from_slice(&16u32.to_le_bytes());
     head.extend_from_slice(&1u16.to_le_bytes());
-    head.extend_from_slice(&wav.channels.to_le_bytes());
+    head.extend_from_slice(&2u16.to_le_bytes());
     head.extend_from_slice(&wav.rate.to_le_bytes());
-    head.extend_from_slice(&(wav.rate * 2 * wav.channels as u32).to_le_bytes());
-    head.extend_from_slice(&(2 * wav.channels).to_le_bytes());
+    head.extend_from_slice(&(wav.rate * 4).to_le_bytes());
+    head.extend_from_slice(&4u16.to_le_bytes());
     head.extend_from_slice(&16u16.to_le_bytes());
     head.extend_from_slice(b"data");
     head.extend_from_slice(&(bytes as u32).to_le_bytes());
@@ -491,7 +492,8 @@ pub fn edit_wav(input: &Path, out: &Path, start: f64, end: f64, gain_db: f64) ->
         } else {
             1.0
         };
-        for &v in s {
+        let pair = [s[0], if s.len() > 1 { s[1] } else { s[0] }];
+        for v in pair {
             let x = (v * gain * edge).clamp(-1.0, 1.0);
             if let Err(e) = w.write_all(&((x * 32767.0) as i16).to_le_bytes()) {
                 err = Some(e.to_string());
@@ -506,64 +508,44 @@ pub fn edit_wav(input: &Path, out: &Path, start: f64, end: f64, gain_db: f64) ->
     w.flush().map_err(|e| e.to_string())
 }
 
-/// Converts a .wav to a game stream (.sps) with EA's Sound eXchange, with the
-/// settings that play in the game without the EA Trax player locking up.
-pub fn encode_wav(sx: &Path, wav: &Path, out: &Path) -> Result<Vec<u8>, String> {
-    if let Some(p) = out.parent() {
-        let _ = std::fs::create_dir_all(p);
-    }
-    // The toolkit's settings (run me.bat). sx runs in its own folder, beside its DLLs.
-    let args = |cmd: &mut Command| {
-        cmd.args(["-sndplayer", "-fileformatversion1", "-ealayer3_int", "-playlocstream", "-vbr100"])
-            .arg(wav)
-            .arg(format!("-={}", out.display()));
-        if let Some(dir) = sx.parent() {
-            cmd.current_dir(dir);
+/// Converts a .wav to a game stream (.sps bytes) with EA's Sound eXchange, the way the
+/// toolkit's run me.bat and Heck's Music Replacer do: sx.exe and its DLLs copied into a
+/// folder of their own, run there on "input.wav" with "-=output.sps" (names, not paths),
+/// with the settings that play in the game without the EA Trax player locking up.
+/// `work` is a scratch folder (made and removed here).
+pub fn encode_wav(sx: &Path, wav: &Path, work: &Path) -> Result<Vec<u8>, String> {
+    let _ = std::fs::remove_dir_all(work);
+    std::fs::create_dir_all(work).map_err(|e| format!("can't make {}: {e}", work.display()))?;
+    let r = (|| {
+        let tools = sx.parent().ok_or("no sx.exe folder")?;
+        for e in std::fs::read_dir(tools).map_err(|e| e.to_string())?.flatten() {
+            let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+            if name.ends_with(".exe") || name.ends_with(".dll") {
+                std::fs::copy(e.path(), work.join(e.file_name())).map_err(|e| format!("can't copy sx.exe's files: {e}"))?;
+            }
         }
-    };
-    let written = || std::fs::read(out).ok().filter(|b| b.len() > 16);
-
-    // Without a console window: no progress bars (they need a real console).
-    let _ = std::fs::remove_file(out);
-    let mut cmd = Command::new(sx);
-    cmd.arg("-noprogress");
-    args(&mut cmd);
-    crate::launch::hide_console(&mut cmd);
-    let first = cmd.output().map_err(|e| format!("can't run {}: {e}", sx.display()))?;
-    if let Some(b) = written() {
-        return Ok(b);
-    }
-    let said = |o: &std::process::Output| {
-        let text = format!("{}\n{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
-        let last = text.split(['\r', '\n']).map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("no output").to_string();
-        format!("{last} (exit {})", o.status.code().map(|c| format!("{c:#x}")).unwrap_or_else(|| "?".into()))
-    };
-    let first_said = said(&first);
-
-    // As the toolkit runs it: in a console of its own (minimised), the way run me.bat does.
-    #[cfg(windows)]
-    {
-        let _ = std::fs::remove_file(out);
-        use std::os::windows::process::CommandExt;
-        let q = |p: &Path| format!("\"{}\"", p.display());
-        let line = format!(
-            "/C \"start \"\" /MIN /WAIT {} -sndplayer -fileformatversion1 -ealayer3_int -playlocstream -vbr100 {} \"-={}\"\"",
-            q(sx),
-            q(wav),
-            out.display()
-        );
-        let mut cmd = Command::new("cmd");
-        cmd.raw_arg(line);
-        if let Some(dir) = sx.parent() {
-            cmd.current_dir(dir);
-        }
+        let exe = work.join(sx.file_name().ok_or("no sx.exe")?);
+        // A 16-bit stereo copy, as Heck's replacer gives it.
+        edit_wav(wav, &work.join("input.wav"), 0.0, 0.0, 0.0)?;
+        let mut cmd = Command::new(&exe);
+        cmd.args(["-sndplayer", "-fileformatversion1", "-ealayer3_int", "-playlocstream", "-vbr100", "input.wav", "-=output.sps"])
+            .current_dir(work);
         crate::launch::hide_console(&mut cmd);
-        let _ = cmd.status();
-        if let Some(b) = written() {
-            return Ok(b);
-        }
-    }
-    Err(format!("sx.exe didn't convert it: {first_said}"))
+        let o = cmd.output().map_err(|e| format!("can't run {}: {e}", sx.display()))?;
+        // output.sps, or whatever .sps it wrote.
+        let made = std::iter::once(work.join("output.sps"))
+            .chain(std::fs::read_dir(work).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| {
+                p.extension().map(|x| x.eq_ignore_ascii_case("sps")).unwrap_or(false)
+            }))
+            .find_map(|p| std::fs::read(p).ok().filter(|b| b.len() > 16));
+        made.ok_or_else(|| {
+            let text = format!("{}\n{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+            let last = text.split(['\r', '\n']).map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("no output").to_string();
+            format!("sx.exe didn't convert it: {last} (exit code {})", o.status.code().map(|c| c.to_string()).unwrap_or_else(|| "?".into()))
+        })
+    })();
+    let _ = std::fs::remove_dir_all(work);
+    r
 }
 
 /// Decodes any stream vgmstream reads (.sps, .wav ...) to a .wav to listen to.

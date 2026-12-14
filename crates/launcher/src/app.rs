@@ -1089,9 +1089,8 @@ impl App {
         };
         let wav = work.with_extension("edit.wav");
         music::edit_wav(&st.src, &wav, edit.start, edit.end, edit.gain)?;
-        let r = music::encode_wav(sx, &wav, &work.with_extension("sps"));
+        let r = music::encode_wav(sx, &wav, &work.with_extension("sx"));
         let _ = std::fs::remove_file(&wav);
-        let _ = std::fs::remove_file(work.with_extension("sps"));
         r
     }
 

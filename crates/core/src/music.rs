@@ -695,25 +695,57 @@ pub fn encode_wav(sx: &Path, wav: &Path, work: &Path) -> Result<Vec<u8>, String>
         let exe = work.join(sx.file_name().ok_or("no sx.exe")?);
         // A 16-bit stereo copy, as Heck's replacer gives it.
         edit_wav(wav, &work.join("input.wav"), 0.0, 0.0, 0.0)?;
+        const ARGS: [&str; 7] = ["-sndplayer", "-fileformatversion1", "-ealayer3_int", "-playlocstream", "-vbr100", "input.wav", "-=output.sps"];
+        // output.sps, or whatever .sps it wrote.
+        let made = || {
+            std::iter::once(work.join("output.sps"))
+                .chain(std::fs::read_dir(work).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| {
+                    p.extension().map(|x| x.eq_ignore_ascii_case("sps")).unwrap_or(false)
+                }))
+                .find_map(|p| std::fs::read(p).ok().filter(|b| b.len() > 16))
+        };
+        // In the background, without progress bars (they need a console window).
         let mut cmd = Command::new(&exe);
-        cmd.args(["-sndplayer", "-fileformatversion1", "-ealayer3_int", "-playlocstream", "-vbr100", "input.wav", "-=output.sps"])
-            .current_dir(work);
+        cmd.arg("-noprogress").args(ARGS).current_dir(work);
         crate::launch::hide_console(&mut cmd);
         let o = cmd.output().map_err(|e| format!("can't run {}: {e}", sx.display()))?;
-        // output.sps, or whatever .sps it wrote.
-        let made = std::iter::once(work.join("output.sps"))
-            .chain(std::fs::read_dir(work).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| {
-                p.extension().map(|x| x.eq_ignore_ascii_case("sps")).unwrap_or(false)
-            }))
-            .find_map(|p| std::fs::read(p).ok().filter(|b| b.len() > 16));
-        made.ok_or_else(|| {
-            let text = format!("{}\n{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
-            let last = text.split(['\r', '\n']).map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("no output").to_string();
-            format!("sx.exe didn't convert it: {last} (exit code {})", o.status.code().map(|c| c.to_string()).unwrap_or_else(|| "?".into()))
-        })
+        if let Some(b) = made() {
+            return Ok(b);
+        }
+        let text = format!("{}\n{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+        let last = text.split(['\r', '\n']).map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("no output").to_string();
+        let first = format!("{last} (exit code {:#x})", o.status.code().unwrap_or(0) as u32);
+
+        // As run me.bat runs it: in a console window of its own (minimised).
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            for f in std::fs::read_dir(work).into_iter().flatten().flatten() {
+                if f.path().extension().map(|x| x.eq_ignore_ascii_case("sps")).unwrap_or(false) {
+                    let _ = std::fs::remove_file(f.path());
+                }
+            }
+            let line = format!("/C \"start \"sx\" /MIN /WAIT \"{}\" {}\"", exe.display(), ARGS[..5].join(" ") + " input.wav -=output.sps");
+            let mut cmd = Command::new("cmd");
+            cmd.raw_arg(line).current_dir(work);
+            crate::launch::hide_console(&mut cmd);
+            let st = cmd.status().map_err(|e| format!("can't run cmd: {e}"))?;
+            if let Some(b) = made() {
+                return Ok(b);
+            }
+            return Err(format!("sx.exe didn't convert it: {first}; in its own window: exit code {:#x}", st.code().unwrap_or(0) as u32));
+        }
+        #[allow(unreachable_code)]
+        Err(format!("sx.exe didn't convert it: {first}"))
     })();
-    let _ = std::fs::remove_dir_all(work);
-    r
+    // Kept when it failed, to try by hand (run sx.exe there on input.wav).
+    match r {
+        Ok(_) => {
+            let _ = std::fs::remove_dir_all(work);
+            r
+        }
+        Err(e) => Err(format!("{e} [files kept in {}]", work.display())),
+    }
 }
 
 /// Decodes any stream vgmstream reads (.sps, .wav ...) to a .wav to listen to.

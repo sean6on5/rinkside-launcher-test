@@ -54,6 +54,12 @@ pub struct Config {
     /// The game's own 2014-15 rosters and pictures, offline only: online
     /// everyone plays with the server's rosters.
     pub classic_rosters: bool,
+    /// With `classic_rosters`: the mod (`mods::ModInfo::id`) whose rosters are
+    /// used instead of the game's own; "" for the game's own.
+    pub roster_mod: String,
+    /// The mods in the library, in load order (the last wins a file), and
+    /// whether each is switched on. Mods not listed yet are added at the end, off.
+    pub mods: Vec<(String, bool)>,
     /// Install the server's release on start (off: a local build stays).
     pub auto_update: bool,
     /// Linux: how the game starts. "auto", or the path of a Proton `proton`
@@ -82,6 +88,8 @@ impl Default for Config {
             offline: false,
             latest_art: true,
             classic_rosters: false,
+            roster_mod: String::new(),
+            mods: Vec::new(),
             auto_update: true,
             runner: "auto".into(),
             proton_dir: String::new(),
@@ -127,6 +135,13 @@ impl Config {
         take_str("runner", &mut cfg.runner);
         take_str("proton_dir", &mut cfg.proton_dir);
         take_str("theme", &mut cfg.theme);
+        take_str("roster_mod", &mut cfg.roster_mod);
+        if let Some(Value::Array(list)) = map.remove("mods") {
+            cfg.mods = list
+                .iter()
+                .filter_map(|m| Some((m.get("id")?.as_str()?.to_string(), m.get("on")?.as_bool()?)))
+                .collect();
+        }
         let has_latest_art = map.contains_key("latest_art");
         let mut take_bool = |key: &str, into: &mut bool| {
             if let Some(Value::Bool(b)) = map.remove(key) {
@@ -170,6 +185,8 @@ impl Config {
             "offline": self.offline,
             "latest_art": self.latest_art,
             "classic_rosters": self.classic_rosters,
+            "roster_mod": self.roster_mod,
+            "mods": self.mods.iter().map(|(id, on)| json!({"id": id, "on": on})).collect::<Vec<_>>(),
             "auto_update": self.auto_update,
             "runner": self.runner,
             "proton_dir": self.proton_dir,

@@ -50,6 +50,25 @@ pub struct RecentGame {
     pub elo_tone: i32,
 }
 
+/// A mod in the library, in load order (the Mods page).
+#[derive(Serialize, Clone, Default, PartialEq)]
+pub struct ModRow {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub author: String,
+    pub description: String,
+    pub files: i32,
+    /// What it changes: "Rosters", "Textures", "Menus", "Audio", "Other".
+    pub tags: Vec<String>,
+    /// Switched on: its files (all but its rosters) go into the game.
+    pub on: bool,
+    /// It carries rosters, which can be picked on the Rosters card.
+    pub has_rosters: bool,
+    /// Its rosters are the ones in use.
+    pub rosters_in_use: bool,
+}
+
 #[derive(Serialize, Clone, Default, PartialEq)]
 pub struct Profile {
     pub loaded: bool,
@@ -122,7 +141,14 @@ pub struct View {
     pub rosters_in_use: String,
     pub latest_art: bool,
     pub classic_rosters: bool,
+    /// With classic_rosters: the mod whose rosters are used ("" for the game's own).
+    pub roster_mod: String,
     pub rosters_busy: bool,
+
+    // --- Mods ---
+    pub mods: Vec<ModRow>,
+    /// Adding or removing a mod.
+    pub mods_busy: bool,
     /// GM Connected: the custom roster this account's new leagues start from ("" = the official one), what
     /// the card says about it, the roster saves the game wrote (to pick from), and a request going on.
     pub gmc_roster_name: String,

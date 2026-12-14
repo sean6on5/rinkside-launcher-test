@@ -1,0 +1,46 @@
+# Test builds of this fork: the launcher for Windows and Linux on every push,
+# downloadable from the run's Artifacts. Not part of the upstream release
+# process (build.ps1 / build-linux.sh stay the way releases are made).
+name: fork-build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p rinkside-core -p rinkside
+      - run: cargo build --release -p rinkside
+      - run: |
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item target/release/rinkside.exe out/RinkSide.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RinkSide-windows
+          path: out/RinkSide.exe
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev libsoup-3.0-dev \
+            libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libfuse2 file
+      - run: cargo test -p rinkside-core -p rinkside
+      - run: cargo install tauri-cli --version "^2" --locked
+      - run: cd crates/launcher && cargo tauri build --bundles appimage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+      - run: mkdir out && cp target/release/bundle/appimage/RinkSide_*.AppImage out/rinkside.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RinkSide-linux
+          path: out/rinkside.AppImage

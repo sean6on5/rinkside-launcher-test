@@ -10,6 +10,7 @@ pub mod launch;
 #[cfg(windows)]
 pub mod launch_diagnosis;
 pub mod launcher_log;
+pub mod mods;
 pub mod mover;
 pub mod packs;
 pub mod paths;

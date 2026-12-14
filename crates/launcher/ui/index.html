@@ -26,6 +26,7 @@
       <button type="button" data-page="Lobbies" data-label="Lobbies">Lobbies</button>
       <button type="button" data-page="Profile" data-label="Profile">Profile</button>
       <button type="button" data-page="Install" data-label="Install">Install</button>
+      <button type="button" data-page="Mods" data-label="Mods">Mods</button>
       <button type="button" data-page="Settings" data-label="Settings">Settings</button>
       <span class="tab-ink" id="tabInk" aria-hidden="true"></span>
     </nav>
@@ -211,7 +212,9 @@
               <div class="radios" role="radiogroup" aria-label="Rosters">
                 <button type="button" class="radio" id="rosNew" role="radio"><span class="ring"></span><span>2026-27 rosters (needed to play online)</span></button>
                 <button type="button" class="radio" id="rosOld" role="radio"><span class="ring"></span><span>Original 2014-15 rosters instead (offline only)</span></button>
+                <div class="radios" id="rosMods"></div>
               </div>
+              <button type="button" class="btn ghost small" id="rosLoad"><i data-i="plus"></i><span>Load your own roster folder</span></button>
               <p class="fine" id="rostersNote"></p>
               <div class="row compact">
                 <div class="txt"><b id="artTitle">Current player photos, team logos and 2026-27 uniforms</b><small>Only on your screen. Online play works either way.</small></div>
@@ -228,6 +231,29 @@
               </div>
               <button type="button" class="btn line small" id="rostersNow"><i data-i="refresh"></i><span>Update now</span></button>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mods: the player's own game files, in load order -->
+      <section class="page" data-page="Mods" hidden>
+        <div class="inner">
+          <h1 class="title">Mods</h1>
+          <p class="lede">Your own game files on top of RinkSide's. Switch mods on or off and set their order: when two mods change the same file, the lower one wins. They go into the game when you press Play.</p>
+          <p class="body-text" id="modsNoInstall">Install the game first, then add mods here.</p>
+          <div id="modsBox">
+            <div class="btn-row">
+              <button type="button" class="btn small" id="modsAdd"><i data-i="plus"></i><span>Add a mod folder</span></button>
+              <button type="button" class="btn line small" id="modsOpen"><i data-i="folder"></i><span>Open mods folder</span></button>
+              <button type="button" class="btn ghost small" id="modsRefresh"><i data-i="refresh"></i><span>Refresh</span></button>
+              <span class="tag live" id="modsBusy" hidden>Copying</span>
+            </div>
+            <section class="sec">
+              <h2>Load order</h2>
+              <div id="modsList"></div>
+              <p class="fine" id="modsEmpty">No mods yet. A mod is a folder with the game's own folders inside (db, fe, rendering, audio ...) holding the files it replaces, like the Xbox 360 files the PS3-to-360 converter writes.</p>
+            </section>
+            <p class="fine">A mod's rosters (its db folder) are used only when you pick them on the Install page's Rosters card, or with "Use its rosters" here. Online games use RinkSide's rosters; the rest of a mod still applies.</p>
           </div>
         </div>
       </section>

@@ -18,7 +18,7 @@ use rinkside_core::config::Config;
 use rinkside_core::game_settings::GameSettings;
 use rinkside_core::http::{self, Body, HttpResult};
 use rinkside_core::runner::{self, Runner};
-use rinkside_core::{launch, launcher_log, mover, packs, paths, updater};
+use rinkside_core::{launch, launcher_log, mods, mover, packs, paths, updater};
 
 use crate::gmc_leagues;
 use crate::gmc_roster;
@@ -64,6 +64,8 @@ struct LaunchPrep {
     /// The Visual C++ runtime downloaded into the game folder: DLLs fetched (0 when Windows
     /// already has a recent one), or why it couldn't be (`updater::ensure_vc_runtime`).
     runtime: Result<usize, String>,
+    /// The mods laid down for this game: files written, or why they couldn't be.
+    mods: Result<usize, String>,
 }
 
 impl LaunchPrep {
@@ -75,6 +77,7 @@ impl LaunchPrep {
             ticket: String::new(),
             outdated: String::new(),
             runtime: Ok(0),
+            mods: Ok(0),
         }
     }
 }
@@ -97,6 +100,10 @@ pub struct App {
     art: Job<Result<(), String>>,
     art_done: Arc<AtomicI32>,
     art_total: Arc<AtomicI32>,
+    /// Adding or removing a mod in the library: what to tell the player, or what went wrong.
+    mods_job: Job<Result<String, String>>,
+    /// The library as last read (mods::list_mods); None to read it again.
+    mods_list: Option<Vec<mods::ModInfo>>,
     report: Job<HttpResult>,
     /// The game's crash reports (logs/crash_*.txt, src/crash_report.cpp) being sent.
     crash_upload: Job<(PathBuf, HttpResult)>,
@@ -247,6 +254,8 @@ impl App {
             art: Job::default(),
             art_done: Arc::default(),
             art_total: Arc::default(),
+            mods_job: Job::default(),
+            mods_list: None,
             report: Job::default(),
             crash_upload: Job::default(),
             crash_scan: true,
@@ -611,7 +620,10 @@ impl App {
         let (done, total) = (Arc::clone(&self.art_done), Arc::clone(&self.art_total));
         done.store(0, Ordering::Relaxed);
         total.store(0, Ordering::Relaxed);
-        self.art.run(move || packs::sync_art_packs(&server, &install, &options, &done, &total));
+        self.art.run(move || {
+            mods::remove_mods(&install);
+            packs::sync_art_packs(&server, &install, &options, &done, &total)
+        });
     }
 
     fn finish_art_sync(&mut self) {
@@ -629,7 +641,10 @@ impl App {
             return;
         }
         let (server, install) = (self.cfg.server.clone(), self.install_path());
-        self.roster.run(move || packs::sync_roster_pack(&server, &install));
+        self.roster.run(move || {
+            mods::remove_mods(&install);
+            packs::sync_roster_pack(&server, &install)
+        });
     }
 
     /// Brings the game folder in line with the roster and picture choices,
@@ -645,6 +660,7 @@ impl App {
         self.packs_changed = false;
         let install = self.install_path();
         if self.cfg.classic_rosters {
+            mods::remove_mods(&install);
             packs::remove_roster_pack(&install);
             self.rosters_for = None;
             self.remove_art_packs(install);
@@ -663,16 +679,150 @@ impl App {
     fn remove_art_packs(&mut self, install: PathBuf) {
         self.art_total.store(0, Ordering::Relaxed);
         self.art.run(move || {
+            mods::remove_mods(&install);
             packs::remove_art_packs(&install);
             Ok(())
         });
+    }
+
+    // --------------------------------------------------------------- mods --
+
+    /// The library, read again when something changed it; the saved order
+    /// keeps up with it (new mods at the end, removed ones dropped).
+    fn mods(&mut self) -> &[mods::ModInfo] {
+        if self.mods_list.is_none() {
+            let list = if self.cfg.install_dir.is_empty() { Vec::new() } else { mods::list_mods(&self.install_path()) };
+            let before = self.cfg.mods.clone();
+            self.cfg.mods.retain(|(id, _)| list.iter().any(|m| &m.id == id));
+            for m in &list {
+                if !self.cfg.mods.iter().any(|(id, _)| id == &m.id) {
+                    self.cfg.mods.push((m.id.clone(), true));
+                }
+            }
+            if !self.cfg.roster_mod.is_empty() && !list.iter().any(|m| m.id == self.cfg.roster_mod && m.rosters) {
+                self.cfg.roster_mod.clear();
+            }
+            if before != self.cfg.mods {
+                self.cfg.save();
+            }
+            self.mods_list = Some(list);
+        }
+        self.mods_list.as_deref().unwrap_or_default()
+    }
+
+    /// The switched-on mods in order, and the mod whose rosters are used ("" for none).
+    fn mods_plan(&mut self) -> (Vec<String>, String) {
+        self.mods();
+        let enabled = self.cfg.mods.iter().filter(|(_, on)| *on).map(|(id, _)| id.clone()).collect();
+        let roster_mod = if self.cfg.classic_rosters { self.cfg.roster_mod.clone() } else { String::new() };
+        (enabled, roster_mod)
+    }
+
+    fn mod_name(&mut self, id: &str) -> String {
+        self.mods().iter().find(|m| m.id == id).map(|m| m.name.clone()).unwrap_or_else(|| id.to_string())
+    }
+
+    /// Mods change only while nothing else writes the game folder and the game is closed.
+    fn mods_can_change(&mut self) -> bool {
+        if self.cfg.install_dir.is_empty() {
+            self.toast("Install the game first");
+            return false;
+        }
+        if self.game_running() || self.busy_with_game_files() {
+            self.toast("Close the game and wait for the downloads first");
+            return false;
+        }
+        true
+    }
+
+    /// Copies a folder the player picked into the library (`rosters_only`: a roster they load).
+    fn add_mod(&mut self, from: PathBuf, rosters_only: bool) {
+        if !self.mods_can_change() {
+            return;
+        }
+        let install = self.install_path();
+        self.mods_job.run(move || {
+            let id = mods::import_mod(&from, &install, rosters_only)?;
+            Ok(if rosters_only { format!("roster:{id}") } else { format!("mod:{id}") })
+        });
+    }
+
+    fn finish_mods_job(&mut self) {
+        let Some(r) = self.mods_job.take() else { return };
+        self.mods_list = None;
+        match r {
+            Ok(done) => {
+                if let Some(id) = done.strip_prefix("roster:") {
+                    // A roster the player loaded: used from now on (offline).
+                    let id = id.to_string();
+                    self.use_roster_mod(id);
+                } else if let Some(id) = done.strip_prefix("mod:") {
+                    let name = self.mod_name(id);
+                    self.toast(format!("Added {name} - it's on, and goes into the game when you press Play"));
+                } else if !done.is_empty() {
+                    self.toast(done);
+                }
+            }
+            Err(e) => self.toast(e),
+        }
+    }
+
+    /// The rosters of mod `id` instead of the server's (offline only, like the game's own).
+    fn use_roster_mod(&mut self, id: String) {
+        let name = self.mod_name(&id);
+        self.cfg.roster_mod = id;
+        self.cfg.classic_rosters = true;
+        self.cfg.save();
+        self.rosters_for = None;
+        self.apply_pack_choices();
+        self.toast(format!("Using the {name} rosters - offline only"));
+    }
+
+    fn move_mod(&mut self, id: &str, by: i32) {
+        let Some(i) = self.cfg.mods.iter().position(|(m, _)| m == id) else { return };
+        let j = i as i32 + by;
+        if j < 0 || j as usize >= self.cfg.mods.len() {
+            return;
+        }
+        self.cfg.mods.swap(i, j as usize);
+        self.cfg.save();
+    }
+
+    /// What the Mods page shows: the library in load order.
+    fn mods_view(&mut self) -> Vec<crate::view::ModRow> {
+        let list = self.mods().to_vec();
+        let roster = if self.cfg.classic_rosters { self.cfg.roster_mod.clone() } else { String::new() };
+        self.cfg
+            .mods
+            .iter()
+            .filter_map(|(id, on)| {
+                let m = list.iter().find(|m| &m.id == id)?;
+                Some(crate::view::ModRow {
+                    id: m.id.clone(),
+                    name: m.name.clone(),
+                    version: m.version.clone(),
+                    author: m.author.clone(),
+                    description: m.description.clone(),
+                    files: m.files as i32,
+                    tags: m.tags.clone(),
+                    on: *on,
+                    has_rosters: m.rosters,
+                    rosters_in_use: m.id == roster,
+                })
+            })
+            .collect()
     }
 
     // ------------------------------------------------------------ install --
 
     /// Downloads, an update or a move write into the game folder.
     fn busy_with_game_files(&self) -> bool {
-        self.art.busy() || self.roster.busy() || self.launch.busy() || self.moving.busy() || self.update.busy()
+        self.art.busy()
+            || self.roster.busy()
+            || self.launch.busy()
+            || self.moving.busy()
+            || self.update.busy()
+            || self.mods_job.busy()
     }
 
     /// Moves the game into the folder the player picked (mover::target_for).
@@ -760,11 +910,16 @@ impl App {
         // it's recent enough (nothing downloaded), else the release's, into the game folder.
         let (server, install, update_token) = (self.cfg.server.clone(), self.install_path(), self.cfg.token.clone());
         self.launch_classic = self.cfg.classic_rosters;
+        let (enabled, roster_mod) = self.mods_plan();
         if self.cfg.classic_rosters {
             self.launch_online = false;
-            self.launch.run(move || LaunchPrep {
-                runtime: updater::ensure_vc_runtime(&server, &install, &update_token),
-                ..LaunchPrep::new()
+            self.launch.run(move || {
+                let enabled: Vec<&str> = enabled.iter().map(String::as_str).collect();
+                LaunchPrep {
+                    runtime: updater::ensure_vc_runtime(&server, &install, &update_token),
+                    mods: mods::apply_mods(&install, &mods::Plan { enabled, roster_mod: &roster_mod }),
+                    ..LaunchPrep::new()
+                }
             });
             return;
         }
@@ -795,6 +950,8 @@ impl App {
         self.launch.run(move || {
             let mut prep = LaunchPrep::new();
             prep.runtime = updater::ensure_vc_runtime(&server, &install, &update_token);
+            // The syncs see only the packs' own files; mods go on top after them.
+            mods::remove_mods(&install);
             // Every game starts with the server's rosters, and its pictures
             // unless turned off (only what changed is downloaded).
             if art {
@@ -806,6 +963,8 @@ impl App {
                 Ok(updated) => prep.updated = updated,
                 Err(e) => prep.result.error = e,
             }
+            let enabled: Vec<&str> = enabled.iter().map(String::as_str).collect();
+            prep.mods = mods::apply_mods(&install, &mods::Plan { enabled, roster_mod: "" });
             // Online, the game proves the account with a game ticket (tunnel, Blaze sign-in).
             if !token.is_empty() {
                 let body = json!({"version": version, "platform": platform});
@@ -834,7 +993,11 @@ impl App {
         match self.spawn_game(&launch::game_env(&self.cfg)) {
             Ok(child) => {
                 self.game_spawned(child);
-                self.toast("Game started offline with the game's own 2014-15 rosters");
+                let rosters = match self.cfg.roster_mod.clone() {
+                    id if id.is_empty() => "the game's own 2014-15 rosters".to_string(),
+                    id => format!("the {} rosters", self.mod_name(&id)),
+                };
+                self.toast(format!("Game started offline with {rosters}"));
             }
             Err(e) => self.toast(e),
         }
@@ -912,6 +1075,15 @@ impl App {
             Ok(n) => launcher_log::line(format!("downloaded {n} Visual C++ runtime DLLs into the game folder")),
             // Started anyway: an older runtime Windows has may still do.
             Err(e) => launcher_log::line(format!("couldn't download the Visual C++ runtime: {e}")),
+        }
+        match &prep.mods {
+            Ok(0) => {}
+            Ok(n) => launcher_log::line(format!("mods: {n} files laid into the game")),
+            Err(e) => {
+                // Not started: the player expects their mods.
+                self.toast(format!("Mods couldn't be applied: {e}"));
+                return;
+            }
         }
         if self.launch_classic {
             self.start_game_classic();
@@ -1271,6 +1443,9 @@ impl App {
         match action {
             "navigate" => {
                 self.view.page = text("page");
+                if self.view.page == "Mods" {
+                    self.mods_list = None; // the player may have changed the folder
+                }
                 if self.view.page == "Install" {
                     self.view.gmc_roster_saves = gmc_roster::roster_saves(&self.cfg.save_dir());
                     if !self.cfg.token.is_empty() {
@@ -1360,6 +1535,7 @@ impl App {
             "set_classic_rosters" => {
                 let on = flag("on");
                 self.cfg.classic_rosters = on;
+                self.cfg.roster_mod.clear();
                 self.cfg.save();
                 self.apply_pack_choices();
                 let waiting = self.packs_changed;
@@ -1376,6 +1552,54 @@ impl App {
                 self.apply_pack_choices();
                 if !on {
                     self.toast("Back to the game's own photos, logos and jerseys - online still works");
+                }
+            }
+
+            "mods_add" => {
+                if self.mods_can_change() {
+                    self.pick("mod", "Choose a mod folder (its db, fe, rendering ... folders inside)", true, false);
+                }
+            }
+            "roster_load" => {
+                if self.mods_can_change() {
+                    self.pick("roster_folder", "Choose a roster folder (with a db folder inside)", true, false);
+                }
+            }
+            "mods_refresh" => self.mods_list = None,
+            "mods_open_folder" => {
+                if !self.cfg.install_dir.is_empty() {
+                    let dir = mods::library_dir(&self.install_path());
+                    let _ = std::fs::create_dir_all(&dir);
+                    open_url(&dir.to_string_lossy());
+                }
+            }
+            "mod_set" => {
+                let id = text("id");
+                if let Some(m) = self.cfg.mods.iter_mut().find(|(m, _)| *m == id) {
+                    m.1 = flag("on");
+                    self.cfg.save();
+                }
+            }
+            "mod_move" => self.move_mod(&text("id"), int("by")),
+            "mod_remove" => {
+                let id = text("id");
+                if self.mods_can_change() {
+                    let (install, name) = (self.install_path(), self.mod_name(&id));
+                    if self.cfg.roster_mod == id {
+                        self.cfg.roster_mod.clear();
+                        self.cfg.save();
+                    }
+                    self.mods_job.run(move || {
+                        mods::remove_mods(&install);
+                        mods::delete_mod(&install, &id)?;
+                        Ok(format!("Removed {name}"))
+                    });
+                }
+            }
+            "use_mod_rosters" => {
+                let id = text("id");
+                if self.mods().iter().any(|m| m.id == id && m.rosters) {
+                    self.use_roster_mod(id);
                 }
             }
 
@@ -1496,6 +1720,8 @@ impl App {
                     self.upload_gmc_roster(path, name);
                 }
                 "move" => self.start_move(&path),
+                "mod" => self.add_mod(path, false),
+                "roster_folder" => self.add_mod(path, true),
                 "proton_dir" => {
                     self.view.proton_dir = text.clone();
                     self.set_proton_dir(text);
@@ -1601,7 +1827,14 @@ impl App {
         let syncing = self.roster.busy() || self.launch.busy();
         if installed && (syncing || self.rosters_for.as_deref() != Some(self.cfg.install_dir.as_str())) {
             let pack = packs::installed_pack(&self.install_path());
-            self.view.rosters_in_use = if pack.is_empty() { "the game's own (2014-15)".to_string() } else { pack };
+            let roster_mod = self.cfg.roster_mod.clone();
+            self.view.rosters_in_use = if self.cfg.classic_rosters && !roster_mod.is_empty() {
+                format!("{} (from a mod, offline)", self.mod_name(&roster_mod))
+            } else if pack.is_empty() {
+                "the game's own (2014-15)".to_string()
+            } else {
+                pack
+            };
             self.rosters_for = (!syncing).then(|| self.cfg.install_dir.clone());
         }
         let roster = self.roster.take();
@@ -1621,6 +1854,10 @@ impl App {
         }
         self.view.latest_art = self.cfg.latest_art;
         self.view.classic_rosters = self.cfg.classic_rosters;
+        self.view.roster_mod = if self.cfg.classic_rosters { self.cfg.roster_mod.clone() } else { String::new() };
+        self.finish_mods_job();
+        self.view.mods_busy = self.mods_job.busy();
+        self.view.mods = self.mods_view();
         self.view.rosters_busy = self.roster.busy() || self.art.busy();
 
         // Play.
@@ -2244,8 +2481,25 @@ fn open_url(url: &str) {
 /// NHLLAUNCHER_DEMO=1: sample data on every page, for reviewing the design
 /// without a server or an install.
 fn demo(v: &mut View) {
-    use crate::view::RecentGame;
+    use crate::view::{ModRow, RecentGame};
     let mode = std::env::var("NHLLAUNCHER_DEMO").unwrap_or_default();
+    let row = |id: &str, name: &str, version: &str, author: &str, files: i32, tags: &[&str], on: bool, rosters: bool| ModRow {
+        id: id.into(),
+        name: name.into(),
+        version: version.into(),
+        author: author.into(),
+        description: String::new(),
+        files,
+        tags: tags.iter().map(|t| t.to_string()).collect(),
+        on,
+        has_rosters: rosters,
+        rosters_in_use: false,
+    };
+    v.mods = vec![
+        row("legacy-classic", "Legacy Classic Mod", "1.0", "Sean", 412, &["Rosters", "Menus", "Textures"], true, true),
+        row("arena-music", "Arena & Menu Music Revamp", "1.2", "Sean", 96, &["Audio"], true, false),
+        row("retro-boards", "Retro Boards", "", "", 14, &["Textures"], false, false),
+    ];
     if v.pad_values.is_empty() {
         v.pad_values = PAD_INTS.iter().map(|&(k, default, _, _)| (k.to_string(), default)).collect();
     }

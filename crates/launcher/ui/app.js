@@ -528,12 +528,18 @@
     show($("#rostersBox"), S.installed);
     show($("#rostersBusy"), S.rosters_busy);
     setText($("#rostersInUse"), "In use: " + S.rosters_in_use);
-    for (const [id, on] of [["#rosNew", !S.classic_rosters], ["#rosOld", S.classic_rosters]]) {
+    const rosterMods = (S.mods || []).filter((m) => m.has_rosters);
+    rebuild($("#rosMods"), JSON.stringify([rosterMods.map((m) => [m.id, m.name]), S.roster_mod, S.game_running]), () =>
+      rosterMods.map((m) => `<button type="button" class="radio" role="radio" data-roster-mod="${esc(m.id)}" aria-checked="${S.roster_mod === m.id}" ${S.game_running ? "disabled" : ""}><span class="ring"></span><span>${esc(m.name)} rosters (offline only)</span></button>`).join(""));
+    $("#rosLoad").disabled = S.game_running || S.mods_busy;
+    for (const [id, on] of [["#rosNew", !S.classic_rosters], ["#rosOld", S.classic_rosters && !S.roster_mod]]) {
       const r = $(id);
       r.disabled = S.game_running;
       if (!held(r)) r.setAttribute("aria-checked", String(on));
     }
-    setText($("#rostersNote"), S.classic_rosters
+    setText($("#rostersNote"), S.roster_mod
+      ? "Rosters from a mod. Online play needs the current rosters, so the game starts offline."
+      : S.classic_rosters
       ? "The game's original players and teams, as on the disc. Online play needs the current rosters, so the game starts offline."
       : "RinkSide keeps them up to date on start and before every game, so everyone online plays with the same rosters.");
     setText($("#artTitle"), S.classic_rosters
@@ -604,13 +610,78 @@
   $("#rostersNow").addEventListener("click", () => call("get_rosters"));
   for (const [id, classic] of [["#rosNew", false], ["#rosOld", true]]) {
     $(id).addEventListener("click", () => {
-      if (S.classic_rosters === classic) return;
+      if (S.classic_rosters === classic && !S.roster_mod) return;
       $("#rosNew").setAttribute("aria-checked", String(!classic));
       $("#rosOld").setAttribute("aria-checked", String(classic));
       hold($("#rosNew")); hold($("#rosOld"));
       call("set_classic_rosters", { on: classic });
     });
   }
+
+  $("#rosMods").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-roster-mod]");
+    if (!b || b.disabled || S.roster_mod === b.dataset.rosterMod) return;
+    call("use_mod_rosters", { id: b.dataset.rosterMod });
+  });
+  $("#rosLoad").addEventListener("click", () => call("roster_load"));
+
+  // --- Mods -----------------------------------------------------------------------
+
+  let modArmed = null, modArmedTimer = 0;
+  function renderMods() {
+    show($("#modsNoInstall"), !S.installed);
+    show($("#modsBox"), S.installed);
+    show($("#modsBusy"), S.mods_busy);
+    const locked = S.game_running || S.mods_busy || S.launch_busy;
+    for (const id of ["#modsAdd", "#modsRefresh"]) $(id).disabled = locked;
+    const list = S.mods || [];
+    show($("#modsEmpty"), list.length === 0);
+    rebuild($("#modsList"), JSON.stringify([list, locked, modArmed]), () => list.map((m, i) => {
+      const about = [m.version && "v" + m.version, m.author && "by " + m.author, m.files + (m.files === 1 ? " file" : " files")].filter(Boolean).join(" \u00b7 ");
+      const rosters = m.has_rosters
+        ? `<button type="button" class="btn line small" data-mod-rosters ${locked || m.rosters_in_use ? "disabled" : ""}>${m.rosters_in_use ? "Its rosters in use" : "Use its rosters"}</button>`
+        : "";
+      return `<div class="row compact mod-row${m.on ? "" : " off"}" data-mod="${esc(m.id)}">
+        <div class="mod-order">
+          <button type="button" class="btn ghost small" data-mod-move="-1" aria-label="Move up" ${i === 0 || locked ? "disabled" : ""}>&#8593;</button>
+          <button type="button" class="btn ghost small" data-mod-move="1" aria-label="Move down" ${i === list.length - 1 || locked ? "disabled" : ""}>&#8595;</button>
+        </div>
+        <div class="txt"><b>${esc(m.name)}</b><small>${esc(about)}${m.description ? " \u2014 " + esc(m.description) : ""}</small>
+          <span class="mod-tags">${m.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</span></div>
+        ${rosters}
+        <button type="button" class="btn ghost small danger" data-mod-remove ${locked ? "disabled" : ""}>${modArmed === m.id ? "Click again to remove" : "Remove"}</button>
+        <button type="button" class="switch" role="switch" data-mod-switch aria-label="${esc(m.name)} on" aria-checked="${m.on}" ${locked ? "disabled" : ""}><span class="knob"></span></button>
+      </div>`;
+    }).join(""));
+  }
+  $("#modsList").addEventListener("click", (e) => {
+    const row = e.target.closest("[data-mod]");
+    const b = e.target.closest("button");
+    if (!row || !b || b.disabled) return;
+    const id = row.dataset.mod;
+    if (b.hasAttribute("data-mod-switch")) {
+      const on = b.getAttribute("aria-checked") !== "true";
+      b.setAttribute("aria-checked", String(on));
+      call("mod_set", { id, on });
+    } else if (b.dataset.modMove) {
+      call("mod_move", { id, by: Number(b.dataset.modMove) });
+    } else if (b.hasAttribute("data-mod-rosters")) {
+      call("use_mod_rosters", { id });
+    } else if (b.hasAttribute("data-mod-remove")) {
+      clearTimeout(modArmedTimer);
+      if (modArmed === id) {
+        modArmed = null;
+        call("mod_remove", { id });
+      } else {
+        modArmed = id;
+        modArmedTimer = setTimeout(() => { modArmed = null; render(); }, 4000);
+      }
+      render();
+    }
+  });
+  $("#modsAdd").addEventListener("click", () => call("mods_add"));
+  $("#modsOpen").addEventListener("click", () => call("mods_open_folder"));
+  $("#modsRefresh").addEventListener("click", () => call("mods_refresh"));
 
   // --- Account ------------------------------------------------------------------
 
@@ -1166,6 +1237,7 @@
     renderPlay();
     renderLobbies();
     renderInstall();
+    renderMods();
     renderAccount();
     renderProfile();
     renderSettings();

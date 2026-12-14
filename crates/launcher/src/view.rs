@@ -67,6 +67,8 @@ pub struct ModRow {
     pub has_rosters: bool,
     /// Its rosters are the ones in use.
     pub rosters_in_use: bool,
+    /// Roster saves in it, which go into the game's saves to load in the game.
+    pub roster_saves: i32,
 }
 
 #[derive(Serialize, Clone, Default, PartialEq)]

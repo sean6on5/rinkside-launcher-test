@@ -531,7 +531,7 @@
     const rosterMods = (S.mods || []).filter((m) => m.has_rosters);
     rebuild($("#rosMods"), JSON.stringify([rosterMods.map((m) => [m.id, m.name]), S.roster_mod, S.game_running]), () =>
       rosterMods.map((m) => `<button type="button" class="radio" role="radio" data-roster-mod="${esc(m.id)}" aria-checked="${S.roster_mod === m.id}" ${S.game_running ? "disabled" : ""}><span class="ring"></span><span>${esc(m.name)} rosters (offline only)</span></button>`).join(""));
-    $("#rosLoad").disabled = S.game_running || S.mods_busy;
+    $("#rosLoad").disabled = $("#rosSave").disabled = S.game_running || S.mods_busy;
     for (const [id, on] of [["#rosNew", !S.classic_rosters], ["#rosOld", S.classic_rosters && !S.roster_mod]]) {
       const r = $(id);
       r.disabled = S.game_running;
@@ -624,6 +624,7 @@
     call("use_mod_rosters", { id: b.dataset.rosterMod });
   });
   $("#rosLoad").addEventListener("click", () => call("roster_load"));
+  $("#rosSave").addEventListener("click", () => call("roster_save_add"));
 
   // --- Mods -----------------------------------------------------------------------
 
@@ -641,6 +642,9 @@
       const rosters = m.has_rosters
         ? `<button type="button" class="btn line small" data-mod-rosters ${locked || m.rosters_in_use ? "disabled" : ""}>${m.rosters_in_use ? "Its rosters in use" : "Use its rosters"}</button>`
         : "";
+      const saves = m.roster_saves > 0
+        ? `<button type="button" class="btn line small" data-mod-roster-save ${locked ? "disabled" : ""}>Add its roster save${m.roster_saves > 1 ? "s" : ""} to your saves</button>`
+        : "";
       return `<div class="row compact mod-row${m.on ? "" : " off"}" data-mod="${esc(m.id)}">
         <div class="mod-order">
           <button type="button" class="btn ghost small" data-mod-move="-1" aria-label="Move up" ${i === 0 || locked ? "disabled" : ""}>&#8593;</button>
@@ -648,7 +652,7 @@
         </div>
         <div class="txt"><b>${esc(m.name)}</b><small>${esc(about)}${m.description ? " \u2014 " + esc(m.description) : ""}</small>
           <span class="mod-tags">${m.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</span></div>
-        ${rosters}
+        ${rosters}${saves}
         <button type="button" class="btn ghost small danger" data-mod-remove ${locked ? "disabled" : ""}>${modArmed === m.id ? "Click again to remove" : "Remove"}</button>
         <button type="button" class="switch" role="switch" data-mod-switch aria-label="${esc(m.name)} on" aria-checked="${m.on}" ${locked ? "disabled" : ""}><span class="knob"></span></button>
       </div>`;
@@ -667,6 +671,8 @@
       call("mod_move", { id, by: Number(b.dataset.modMove) });
     } else if (b.hasAttribute("data-mod-rosters")) {
       call("use_mod_rosters", { id });
+    } else if (b.hasAttribute("data-mod-roster-save")) {
+      call("mod_roster_save", { id });
     } else if (b.hasAttribute("data-mod-remove")) {
       clearTimeout(modArmedTimer);
       if (modArmed === id) {

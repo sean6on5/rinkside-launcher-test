@@ -49,6 +49,8 @@ pub struct ModInfo {
     pub rosters: bool,
     /// What it changes, from its folders: "Rosters", "Textures", "Menus", "Audio", "Other".
     pub tags: Vec<String>,
+    /// Roster saves in it (the game's saved rosters, loaded in the game rather than laid down).
+    pub roster_saves: Vec<PathBuf>,
 }
 
 /// Where mods are kept.
@@ -88,6 +90,10 @@ fn walk(root: &Path) -> Vec<String> {
             if kind.is_dir() {
                 stack.push((e.path(), format!("{rel}/{name}")));
             } else if kind.is_file() {
+                // Roster saves (no extension, unlike the game's files) go to the saves, not `_mods`.
+                if e.path().extension().is_none() && crate::roster_saves::is_roster_save(&e.path()) {
+                    continue;
+                }
                 out.push(format!("{rel}/{name}"));
             }
         }
@@ -116,7 +122,8 @@ fn tag_of(rel: &str) -> &'static str {
 pub fn read_mod(mod_dir: &Path) -> Option<ModInfo> {
     let id = mod_dir.file_name()?.to_string_lossy().into_owned();
     let files = walk(&files_root(mod_dir));
-    if files.is_empty() {
+    let roster_saves = crate::roster_saves::find_in(mod_dir);
+    if files.is_empty() && roster_saves.is_empty() {
         return None;
     }
     let meta: Value = std::fs::read(mod_dir.join("mod.json"))
@@ -125,6 +132,9 @@ pub fn read_mod(mod_dir: &Path) -> Option<ModInfo> {
         .unwrap_or(Value::Null);
     let text = |k: &str| meta.get(k).and_then(Value::as_str).unwrap_or("").to_string();
     let mut tags: Vec<String> = Vec::new();
+    if !roster_saves.is_empty() {
+        tags.push("Roster save".into());
+    }
     for rel in &files {
         let t = tag_of(rel);
         if !tags.iter().any(|x| x == t) {
@@ -144,6 +154,7 @@ pub fn read_mod(mod_dir: &Path) -> Option<ModInfo> {
         author: text("author"),
         description: text("description"),
         tags,
+        roster_saves,
     })
 }
 
@@ -191,9 +202,9 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
 /// Copies the folder `from` into the library: the new mod's id. `rosters_only`
 /// (a roster the player loads) keeps only its roster files.
 pub fn import_mod(from: &Path, install: &Path, rosters_only: bool) -> Result<String, String> {
-    let info = read_mod(from).ok_or("that folder has no game files in subfolders (db, fe, rendering, ...)")?;
-    if rosters_only && !info.rosters {
-        return Err("that folder has no roster files (a db folder)".into());
+    let info = read_mod(from).ok_or("that folder has no game files in subfolders (db, fe, rendering, ...) or roster saves")?;
+    if rosters_only && !info.rosters && info.roster_saves.is_empty() {
+        return Err("that folder has no rosters (a db folder or a roster save)".into());
     }
     let lib = library_dir(install);
     let base = slug(&info.name);
@@ -213,6 +224,22 @@ pub fn import_mod(from: &Path, install: &Path, rosters_only: bool) -> Result<Str
                 let target = join_rel(&tmp.join("files"), &rel).ok_or("bad file name")?;
                 std::fs::create_dir_all(target.parent().unwrap()).map_err(|e| e.to_string())?;
                 std::fs::copy(join_rel(&root, &rel).ok_or("bad file name")?, &target).map_err(|e| e.to_string())?;
+            }
+            // Roster saves keep their place (and the header beside one, which names it).
+            for save in &info.roster_saves {
+                let rel = save.strip_prefix(from).map_err(|e| e.to_string())?;
+                let mut keep = vec![(save.clone(), tmp.join(rel))];
+                if let (Some(fname), Some(Ok(t))) = (save.file_name(), save.parent().and_then(|p| p.parent()).and_then(|p| p.parent()).map(|t| t.strip_prefix(from))) {
+                    let sg = save.parent().and_then(|p| p.parent()).and_then(|p| p.file_name()).unwrap_or_default();
+                    let h = Path::new("Headers").join(sg).join(format!("{}.header", fname.to_string_lossy()));
+                    if from.join(t).join(&h).is_file() {
+                        keep.push((from.join(t).join(&h), tmp.join(t).join(&h)));
+                    }
+                }
+                for (src, dst) in keep {
+                    std::fs::create_dir_all(dst.parent().unwrap()).map_err(|e| e.to_string())?;
+                    std::fs::copy(&src, &dst).map_err(|e| e.to_string())?;
+                }
             }
             Ok::<(), String>(())
         } else {

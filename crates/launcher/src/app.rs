@@ -18,7 +18,7 @@ use rinkside_core::config::Config;
 use rinkside_core::game_settings::GameSettings;
 use rinkside_core::http::{self, Body, HttpResult};
 use rinkside_core::runner::{self, Runner};
-use rinkside_core::{launch, launcher_log, mods, mover, music, packs, paths, updater};
+use rinkside_core::{launch, launcher_log, mods, mover, music, packs, paths, roster_saves, updater};
 
 use crate::gmc_leagues;
 use crate::gmc_roster;
@@ -80,6 +80,26 @@ impl LaunchPrep {
             mods: Ok(0),
         }
     }
+}
+
+/// Puts every roster save of a mod into the game's saves, named after it in the game (or the mod).
+fn install_roster_saves(saves: &Path, info: &mods::ModInfo) -> Result<String, String> {
+    let mut names = Vec::new();
+    for (k, save) in info.roster_saves.iter().enumerate() {
+        let name = match roster_saves::save_name(save) {
+            n if n.is_empty() || n.starts_with("ROSTER ") => {
+                if info.roster_saves.len() > 1 { format!("{} {}", info.name, k + 1) } else { info.name.clone() }
+            }
+            n => n,
+        };
+        roster_saves::install(saves, save, &name)?;
+        names.push(name);
+    }
+    Ok(roster_save_note(&names.join("\", \"")))
+}
+
+fn roster_save_note(name: &str) -> String {
+    format!("Roster \"{name}\" is in your saves - load it in the game from your saved rosters")
 }
 
 /// What a Music page job finished with.
@@ -789,11 +809,43 @@ impl App {
         if !self.mods_can_change() {
             return;
         }
-        let install = self.install_path();
+        let (install, saves) = (self.install_path(), self.cfg.save_dir());
         self.mods_job.run(move || {
             let id = mods::import_mod(&from, &install, rosters_only)?;
-            Ok(if rosters_only { format!("roster:{id}") } else { format!("mod:{id}") })
+            if !rosters_only {
+                return Ok(format!("mod:{id}"));
+            }
+            // A roster folder: its db files become the rosters in use, its roster saves go to the saves.
+            let info = mods::read_mod(&mods::library_dir(&install).join(&id)).ok_or("the roster went missing")?;
+            let note = if info.roster_saves.is_empty() { String::new() } else { install_roster_saves(&saves, &info)? };
+            Ok(if info.rosters { format!("roster:{id}\n{note}") } else { note })
         });
+    }
+
+    /// Puts a roster save (a file the player picked) into the game's saves.
+    fn add_roster_save(&mut self, file: PathBuf) {
+        if !self.mods_can_change() {
+            return;
+        }
+        let saves = self.cfg.save_dir();
+        self.mods_job.run(move || {
+            let name = match roster_saves::save_name(&file) {
+                n if n.is_empty() || n.starts_with("ROSTER ") => "Imported roster".to_string(),
+                n => n,
+            };
+            roster_saves::install(&saves, &file, &name)?;
+            Ok(roster_save_note(&name))
+        });
+    }
+
+    /// Puts a mod's roster saves into the game's saves.
+    fn add_mod_roster_saves(&mut self, id: String) {
+        let Some(info) = self.mods().iter().find(|m| m.id == id).cloned() else { return };
+        if info.roster_saves.is_empty() || !self.mods_can_change() {
+            return;
+        }
+        let saves = self.cfg.save_dir();
+        self.mods_job.run(move || install_roster_saves(&saves, &info));
     }
 
     fn finish_mods_job(&mut self) {
@@ -801,10 +853,14 @@ impl App {
         self.mods_list = None;
         match r {
             Ok(done) => {
-                if let Some(id) = done.strip_prefix("roster:") {
+                if let Some(rest) = done.strip_prefix("roster:") {
                     // A roster the player loaded: used from now on (offline).
-                    let id = id.to_string();
+                    let (id, note) = rest.split_once('\n').unwrap_or((rest, ""));
+                    let (id, note) = (id.to_string(), note.to_string());
                     self.use_roster_mod(id);
+                    if !note.is_empty() {
+                        self.toast(note);
+                    }
                 } else if let Some(id) = done.strip_prefix("mod:") {
                     let name = self.mod_name(id);
                     self.toast(format!("Added {name} - it's on, and goes into the game when you press Play"));
@@ -857,6 +913,7 @@ impl App {
                     on: *on,
                     has_rosters: m.rosters,
                     rosters_in_use: m.id == roster,
+                    roster_saves: m.roster_saves.len() as i32,
                 })
             })
             .collect()
@@ -1916,9 +1973,15 @@ impl App {
             }
             "roster_load" => {
                 if self.mods_can_change() {
-                    self.pick("roster_folder", "Choose a roster folder (with a db folder inside)", true, false);
+                    self.pick("roster_folder", "Choose a roster folder (a db folder or a roster save inside)", true, false);
                 }
             }
+            "roster_save_add" => {
+                if self.mods_can_change() {
+                    self.pick("roster_save", "Choose a roster save (e.g. Xenia's content\\...\\454109EC\\00000001\\ROSTER ...)", false, false);
+                }
+            }
+            "mod_roster_save" => self.add_mod_roster_saves(text("id")),
             "mods_refresh" => self.mods_list = None,
             "mods_open_folder" => {
                 if !self.cfg.install_dir.is_empty() {
@@ -2134,6 +2197,7 @@ impl App {
                     self.toast("sx.exe set - pick your .wav again");
                 }
                 "roster_folder" => self.add_mod(path, true),
+                "roster_save" => self.add_roster_save(path),
                 "proton_dir" => {
                     self.view.proton_dir = text.clone();
                     self.set_proton_dir(text);
@@ -2924,6 +2988,7 @@ fn demo(v: &mut View) {
         on,
         has_rosters: rosters,
         rosters_in_use: false,
+        roster_saves: 0,
     };
     v.mods = vec![
         row("legacy-classic", "Legacy Classic Mod", "1.0", "Sean", 412, &["Rosters", "Menus", "Textures"], true, true),

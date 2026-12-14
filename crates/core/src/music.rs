@@ -512,20 +512,58 @@ pub fn encode_wav(sx: &Path, wav: &Path, out: &Path) -> Result<Vec<u8>, String> 
     if let Some(p) = out.parent() {
         let _ = std::fs::create_dir_all(p);
     }
+    // The toolkit's settings (run me.bat). sx runs in its own folder, beside its DLLs.
+    let args = |cmd: &mut Command| {
+        cmd.args(["-sndplayer", "-fileformatversion1", "-ealayer3_int", "-playlocstream", "-vbr100"])
+            .arg(wav)
+            .arg(format!("-={}", out.display()));
+        if let Some(dir) = sx.parent() {
+            cmd.current_dir(dir);
+        }
+    };
+    let written = || std::fs::read(out).ok().filter(|b| b.len() > 16);
+
+    // Without a console window: no progress bars (they need a real console).
     let _ = std::fs::remove_file(out);
     let mut cmd = Command::new(sx);
-    cmd.args(["-sndplayer", "-fileformatversion1", "-ealayer3_int", "-playlocstream", "-vbr100"])
-        .arg(wav)
-        .arg(format!("-={}", out.display()));
+    cmd.arg("-noprogress");
+    args(&mut cmd);
     crate::launch::hide_console(&mut cmd);
-    let r = cmd.output().map_err(|e| format!("can't run {}: {e}", sx.display()))?;
-    match std::fs::read(out) {
-        Ok(b) if !b.is_empty() => Ok(b),
-        _ => Err(format!(
-            "sx.exe didn't convert it: {}",
-            String::from_utf8_lossy(&r.stdout).lines().chain(String::from_utf8_lossy(&r.stderr).lines()).last().unwrap_or("no output")
-        )),
+    let first = cmd.output().map_err(|e| format!("can't run {}: {e}", sx.display()))?;
+    if let Some(b) = written() {
+        return Ok(b);
     }
+    let said = |o: &std::process::Output| {
+        let text = format!("{}\n{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+        let last = text.split(['\r', '\n']).map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("no output").to_string();
+        format!("{last} (exit {})", o.status.code().map(|c| format!("{c:#x}")).unwrap_or_else(|| "?".into()))
+    };
+    let first_said = said(&first);
+
+    // As the toolkit runs it: in a console of its own (minimised), the way run me.bat does.
+    #[cfg(windows)]
+    {
+        let _ = std::fs::remove_file(out);
+        use std::os::windows::process::CommandExt;
+        let q = |p: &Path| format!("\"{}\"", p.display());
+        let line = format!(
+            "/C \"start \"\" /MIN /WAIT {} -sndplayer -fileformatversion1 -ealayer3_int -playlocstream -vbr100 {} \"-={}\"\"",
+            q(sx),
+            q(wav),
+            out.display()
+        );
+        let mut cmd = Command::new("cmd");
+        cmd.raw_arg(line);
+        if let Some(dir) = sx.parent() {
+            cmd.current_dir(dir);
+        }
+        crate::launch::hide_console(&mut cmd);
+        let _ = cmd.status();
+        if let Some(b) = written() {
+            return Ok(b);
+        }
+    }
+    Err(format!("sx.exe didn't convert it: {first_said}"))
 }
 
 /// Decodes any stream vgmstream reads (.sps, .wav ...) to a .wav to listen to.

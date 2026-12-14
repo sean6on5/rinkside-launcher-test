@@ -182,6 +182,27 @@ pub fn install(save_dir: &Path, save: &Path, name: &str) -> Result<usize, String
     Ok(profiles.len())
 }
 
+/// Takes the copies of `save` (the same bytes) out of every game profile in `save_dir`,
+/// so the game can't load them; the player's other saves stay. How many went.
+pub fn uninstall(save_dir: &Path, save: &Path) -> usize {
+    let Ok(data) = std::fs::read(save) else { return 0 };
+    let mut gone = 0;
+    for (dir, _) in profiles(save_dir) {
+        let title = dir.join(TITLE);
+        for e in std::fs::read_dir(title.join(SAVEGAMES)).into_iter().flatten().flatten() {
+            let f = e.file_name().to_string_lossy().into_owned();
+            let p = e.path().join(&f);
+            let same = std::fs::metadata(&p).map(|m| m.len() == data.len() as u64).unwrap_or(false)
+                && std::fs::read(&p).map(|b| b == data).unwrap_or(false);
+            if same && std::fs::remove_dir_all(e.path()).is_ok() {
+                let _ = std::fs::remove_file(title.join("Headers").join(SAVEGAMES).join(format!("{f}.header")));
+                gone += 1;
+            }
+        }
+    }
+    gone
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,6 +249,9 @@ mod tests {
         assert_eq!(std::fs::read(&copied).unwrap(), b"RosterFile\0\0rest");
         assert_eq!(save_name(&copied), "Fantasy League");
         assert!(install(&saves, &dir.join("nope"), "x").is_err());
+        assert_eq!(uninstall(&saves, &save), 1);
+        assert!(!copied.exists());
+        assert_eq!(std::fs::read_dir(saves.join("E000000063CD98F9").join(TITLE).join("Headers").join(SAVEGAMES)).unwrap().count(), 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

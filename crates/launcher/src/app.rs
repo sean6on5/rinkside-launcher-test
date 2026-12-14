@@ -723,6 +723,7 @@ impl App {
             return;
         }
         self.packs_changed = false;
+        self.sync_roster_saves();
         let install = self.install_path();
         if self.cfg.classic_rosters {
             mods::remove_mods(&install);
@@ -736,6 +737,29 @@ impl App {
             self.start_art_sync();
         } else {
             self.remove_art_packs(install);
+        }
+    }
+
+    /// Only the picked roster save is in the game's saves: the others are taken out, so the
+    /// game (which loads saved rosters itself) goes back to the rosters picked here.
+    fn sync_roster_saves(&mut self) {
+        if self.cfg.install_dir.is_empty() {
+            return;
+        }
+        let picked = if self.cfg.classic_rosters { self.cfg.roster_mod.clone() } else { String::new() };
+        let saves = self.cfg.save_dir();
+        let list = self.mods().to_vec();
+        for m in list.iter().filter(|m| !m.roster_saves.is_empty()) {
+            if m.id == picked {
+                if let Err(e) = install_roster_saves(&saves, m) {
+                    self.toast(format!("Roster save: {e}"));
+                }
+            } else {
+                let gone: usize = m.roster_saves.iter().map(|s| roster_saves::uninstall(&saves, s)).sum();
+                if gone > 0 {
+                    launcher_log::line(format!("rosters: took {} out of the game's saves", m.name));
+                }
+            }
         }
     }
 
@@ -1361,6 +1385,7 @@ impl App {
         // it's recent enough (nothing downloaded), else the release's, into the game folder.
         let (server, install, update_token) = (self.cfg.server.clone(), self.install_path(), self.cfg.token.clone());
         self.launch_classic = self.cfg.classic_rosters;
+        self.sync_roster_saves();
         let (enabled, roster_mod) = self.mods_plan();
         if self.cfg.classic_rosters {
             self.launch_online = false;

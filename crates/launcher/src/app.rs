@@ -815,11 +815,20 @@ impl App {
             let id = enabled.remove(i);
             enabled.push(id);
             if !self.cfg.install_dir.is_empty() {
+                // Built on the other mods' music, so it changes only the player's songs.
+                if let Err(e) = music::set_music_under(&self.install_path(), &enabled) {
+                    launcher_log::line(format!("music: couldn't build My music on the mods' music: {e}"));
+                }
                 music::ensure_music_box(&self.install_path());
             }
         }
         let roster_mod = if self.cfg.classic_rosters { self.cfg.roster_mod.clone() } else { String::new() };
         (enabled, roster_mod)
+    }
+
+    /// The switched-on mods, first to last.
+    fn enabled_mod_ids(&self) -> Vec<String> {
+        self.cfg.mods.iter().filter(|(_, on)| *on).map(|(id, _)| id.clone()).collect()
     }
 
     fn mod_name(&mut self, id: &str) -> String {
@@ -1061,10 +1070,13 @@ impl App {
             return;
         }
         self.music_read = true;
-        let install = self.install_path();
+        let (install, under) = (self.install_path(), self.enabled_mod_ids());
         self.music_job.run(move || {
             // RinkSide's music under the player's: mods out of _mods (back on at Play).
             mods::remove_mods(&install);
+            if let Err(e) = music::set_music_under(&install, &under) {
+                launcher_log::line(format!("music: couldn't build My music on the mods' music: {e}"));
+            }
             music::list_slots(&install).map(MusicDone::Slots)
         });
     }
@@ -1205,6 +1217,7 @@ impl App {
             return;
         }
         let (install, sx, work, seconds) = (self.install_path(), self.find_sx(), self.next_preview(), self.view.music_edit.seconds);
+        let under = self.enabled_mod_ids();
         self.view.music_status = "Writing the game's music...".into();
         self.music_job.run(move || {
             let data = Self::render_staged(&st, edit, seconds, sx.as_deref(), &work.with_extension("work"))?;
@@ -1212,6 +1225,7 @@ impl App {
             let shown = if song.title.is_empty() { st.name.clone() } else { song.title.clone() };
             let changes: BTreeMap<usize, music::Replacement> = st.slots.iter().map(|&i| (i, Some(song.clone()))).collect();
             mods::remove_mods(&install);
+            music::set_music_under(&install, &under)?;
             music::replace_slots(&install, &changes)?;
             Ok(MusicDone::Written(format!("{shown} is in the game"), music::list_slots(&install)?))
         });
@@ -1222,11 +1236,12 @@ impl App {
         if !self.music_can_change() {
             return;
         }
-        let install = self.install_path();
+        let (install, under) = (self.install_path(), self.enabled_mod_ids());
         self.view.music_status = "Writing the game's music...".into();
         self.music_job.run(move || {
             let changes: BTreeMap<usize, music::Replacement> = slots.iter().map(|&i| (i, None)).collect();
             mods::remove_mods(&install);
+            music::set_music_under(&install, &under)?;
             music::replace_slots(&install, &changes)?;
             Ok(MusicDone::Written("Back to RinkSide's song".into(), music::list_slots(&install)?))
         });

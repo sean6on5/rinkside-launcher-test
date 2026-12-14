@@ -398,6 +398,12 @@ fn remove_locked(install: &Path) {
     let _ = std::fs::remove_file(manifest(install));
 }
 
+/// The music a library mod brings (`audio/music` with the .sbs and .sbr), if any.
+pub fn mod_music_dir(install: &Path, id: &str) -> Option<PathBuf> {
+    let dir = files_root(&join_rel(&library_dir(install), id)?).join("audio").join("music");
+    (dir.join("music_samples.sbs").is_file() && dir.join("music_samples.sbr").is_file()).then_some(dir)
+}
+
 /// Whether `rel` (a `_mods` path, e.g. "audio/music/music_samples.sbs") was laid down by a mod.
 pub fn laid_by_mods(install: &Path, rel: &str) -> bool {
     std::fs::read_to_string(manifest(install)).map(|t| t.lines().any(|l| l.eq_ignore_ascii_case(rel))).unwrap_or(false)

@@ -53,9 +53,13 @@ pub struct Slot {
     pub changed: bool,
 }
 
-/// Where the music is before the player's songs: RinkSide's own music (kept by the
-/// launcher, see `keep_rinkside_music`), else the game's own.
+/// Where the music is before the player's songs: the last switched-on mod's that has music
+/// (see `set_music_under`), else RinkSide's own (kept by the launcher, see
+/// `keep_rinkside_music`), else the game's own.
 pub fn base_dir(install: &Path) -> PathBuf {
+    if let Some(dir) = under_mod(install).and_then(|id| crate::mods::mod_music_dir(install, &id)) {
+        return dir;
+    }
     keep_rinkside_music(install);
     let kept = rinkside_dir(install);
     if kept.join(SBS).is_file() && kept.join(SBR).is_file() {
@@ -63,6 +67,67 @@ pub fn base_dir(install: &Path) -> PathBuf {
     } else {
         crate::packs::game_data_dir(install).join("_compiled").join("audio").join("music")
     }
+}
+
+/// My music's record of what it's built on: the mod's id ("" for RinkSide's) and that
+/// music's .sbs size, a line each.
+fn under_path(install: &Path) -> PathBuf {
+    crate::mods::library_dir(install).join(MOD_ID).join("under.txt")
+}
+
+fn under_mod(install: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(under_path(install)).ok()?;
+    let id = text.lines().next()?.trim().to_string();
+    (!id.is_empty()).then_some(id)
+}
+
+/// The player's own songs, one .sps a slot (`<slot>.sps`), beside the mod's files.
+fn songs_dir(install: &Path) -> PathBuf {
+    crate::mods::library_dir(install).join(MOD_ID).join("songs")
+}
+
+/// Before mods are laid down, with the switched-on mods in order (My music not among them):
+/// My music is built on the music of the last of them that has some, else RinkSide's, so it
+/// changes only the player's songs and leaves every other song as that mod has it. Rebuilt
+/// only when what's under it changed.
+pub fn set_music_under(install: &Path, enabled: &[String]) -> Result<(), String> {
+    let names = read_names(install);
+    let work = work_dir(install);
+    if names.is_empty() || !work.join(SBS).is_file() {
+        return Ok(());
+    }
+    // My music from an older launcher: its songs only in its .sbs, kept as .sps first.
+    let songs = songs_dir(install);
+    for k in names.keys() {
+        let Ok(i) = k.parse::<usize>() else { continue };
+        let sps = songs.join(format!("{i}.sps"));
+        if !sps.is_file() {
+            extract_slot(install, i, false, &sps)?;
+        }
+    }
+    let id = enabled.iter().rev().find(|id| id.as_str() != MOD_ID && crate::mods::mod_music_dir(install, id).is_some()).cloned().unwrap_or_default();
+    let old = std::fs::read_to_string(under_path(install)).unwrap_or_default();
+    let _ = std::fs::write(under_path(install), format!("{id}\n"));
+    let size = std::fs::metadata(base_dir(install).join(SBS)).map(|m| m.len()).unwrap_or(0);
+    let record = format!("{id}\n{size}\n");
+    if old == record && work.join(BOX).is_file() {
+        return Ok(());
+    }
+    // Built again on what's under it now, with the player's songs in their slots.
+    let mut changes = BTreeMap::new();
+    for (k, n) in &names {
+        let Ok(i) = k.parse::<usize>() else { continue };
+        let data = std::fs::read(songs.join(format!("{i}.sps"))).map_err(|e| format!("can't read your song {i}: {e}"))?;
+        let t = |f: &str| n.get(f).and_then(Value::as_str).unwrap_or("").to_string();
+        changes.insert(i, Some(NewSong { data, title: t("title"), artist: t("artist") }));
+    }
+    for f in [SBS, SBR, BOX] {
+        writable(&work.join(f));
+        let _ = std::fs::remove_file(work.join(f));
+    }
+    let result = replace_slots(install, &changes);
+    let _ = std::fs::write(under_path(install), if result.is_ok() { record } else { format!("{id}\n") });
+    result
 }
 
 /// The launcher's copy of the music RinkSide ships (its packs' `_mods/audio/music`), so
@@ -357,9 +422,12 @@ pub fn replace_slots(install: &Path, changes: &BTreeMap<usize, Replacement>) -> 
         match r {
             Some(song) => {
                 names.insert(i.to_string(), serde_json::json!({"title": song.title, "artist": song.artist, "size": song.data.len()}));
+                let _ = std::fs::create_dir_all(songs_dir(install));
+                let _ = std::fs::write(songs_dir(install).join(format!("{i}.sps")), &song.data);
             }
             None => {
                 names.remove(&i.to_string());
+                let _ = std::fs::remove_file(songs_dir(install).join(format!("{i}.sps")));
             }
         }
     }
@@ -971,6 +1039,37 @@ mod tests {
             ensure_music_box(&dir);
             assert_eq!(std::fs::read(work_dir(&dir).join(BOX)).unwrap(), stock);
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn my_music_goes_on_top_of_a_mods_music() {
+        let dir = std::env::temp_dir().join(format!("rinkside-music-under-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        bank(&dir);
+        let mut changes = BTreeMap::new();
+        changes.insert(1, Some(NewSong { data: song(9, 70), title: "Mine".into(), artist: String::new() }));
+        replace_slots(&dir, &changes).unwrap();
+        // Mod A: the same bank with its own song 0 (and its names file).
+        let a = crate::mods::library_dir(&dir).join("mod-a/files/audio/music");
+        std::fs::create_dir_all(&a).unwrap();
+        let game = dir.join("game/_compiled/audio/music");
+        let mut sbs = std::fs::read(game.join(SBS)).unwrap();
+        sbs[16..16 + 32].copy_from_slice(&song(7, 32));
+        std::fs::write(a.join(SBS), &sbs).unwrap();
+        std::fs::copy(game.join(SBR), a.join(SBR)).unwrap();
+        set_music_under(&dir, &["mod-a".into(), MOD_ID.into()]).unwrap();
+        let out = dir.join("x.sps");
+        extract_slot(&dir, 0, false, &out).unwrap();
+        assert_eq!(std::fs::read(&out).unwrap(), song(7, 32)); // mod A's, untouched
+        extract_slot(&dir, 1, false, &out).unwrap();
+        assert_eq!(&std::fs::read(&out).unwrap()[..70], &song(9, 70)[..]); // the player's
+        // Mod A switched off: back on RinkSide's (here the game's) music, the player's song kept.
+        set_music_under(&dir, &[MOD_ID.into()]).unwrap();
+        extract_slot(&dir, 0, false, &out).unwrap();
+        assert_eq!(std::fs::read(&out).unwrap(), song(1, 32));
+        extract_slot(&dir, 1, false, &out).unwrap();
+        assert_eq!(&std::fs::read(&out).unwrap()[..70], &song(9, 70)[..]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

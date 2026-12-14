@@ -162,6 +162,7 @@ pub fn install(save_dir: &Path, save: &Path, name: &str) -> Result<usize, String
             std::fs::create_dir_all(&headers).map_err(|e| e.to_string())?;
             std::fs::write(headers.join(format!("{file}.header")), make_header(&display, &file, *xuid))
                 .map_err(|e| format!("can't write the save's name: {e}"))?;
+            record(save_dir, dir, &file, true);
             continue;
         }
         // A file name of its own (the game's are "ROSTER <date>"), never over one of the player's.
@@ -178,6 +179,7 @@ pub fn install(save_dir: &Path, save: &Path, name: &str) -> Result<usize, String
         std::fs::write(folder.join(&file), &data).map_err(|e| format!("can't write the save: {e}"))?;
         std::fs::write(headers.join(format!("{file}.header")), make_header(&display, &file, *xuid))
             .map_err(|e| format!("can't write the save's name: {e}"))?;
+        record(save_dir, dir, &file, true);
     }
     Ok(profiles.len())
 }
@@ -196,8 +198,49 @@ pub fn uninstall(save_dir: &Path, save: &Path) -> usize {
                 && std::fs::read(&p).map(|b| b == data).unwrap_or(false);
             if same && std::fs::remove_dir_all(e.path()).is_ok() {
                 let _ = std::fs::remove_file(title.join("Headers").join(SAVEGAMES).join(format!("{f}.header")));
+                record(save_dir, &dir, &f, false);
                 gone += 1;
             }
+        }
+    }
+    gone
+}
+
+/// The launcher's list of the roster saves it put in the game's saves ("<profile>/<file>" a line),
+/// so it can take them out again even after their mod is gone from the library.
+const RECORD: &str = "launcher-roster-saves.txt";
+
+fn record_lines(save_dir: &Path) -> Vec<String> {
+    std::fs::read_to_string(save_dir.join(RECORD)).unwrap_or_default().lines().filter(|l| !l.trim().is_empty()).map(str::to_string).collect()
+}
+
+fn record(save_dir: &Path, profile: &Path, file: &str, add: bool) {
+    let key = format!("{}/{file}", profile.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+    let mut lines = record_lines(save_dir);
+    lines.retain(|l| *l != key);
+    if add {
+        lines.push(key);
+    }
+    let _ = std::fs::write(save_dir.join(RECORD), lines.join("\n"));
+}
+
+/// Takes out every roster save the launcher put in (as listed in its record) whose bytes aren't
+/// one of `keep`: the rosters of mods that were switched off or removed. How many went.
+pub fn uninstall_all_except(save_dir: &Path, keep: &[PathBuf]) -> usize {
+    let keep: Vec<Vec<u8>> = keep.iter().filter_map(|k| std::fs::read(k).ok()).collect();
+    let mut gone = 0;
+    for key in record_lines(save_dir) {
+        let Some((profile, file)) = key.split_once('/') else { continue };
+        let title = save_dir.join(profile).join(TITLE);
+        let folder = title.join(SAVEGAMES).join(file);
+        let kept = std::fs::read(folder.join(file)).map(|b| keep.contains(&b)).unwrap_or(false);
+        if kept {
+            continue;
+        }
+        if !folder.exists() || std::fs::remove_dir_all(&folder).is_ok() {
+            let _ = std::fs::remove_file(title.join("Headers").join(SAVEGAMES).join(format!("{file}.header")));
+            record(save_dir, &save_dir.join(profile), file, false);
+            gone += 1;
         }
     }
     gone
@@ -252,6 +295,12 @@ mod tests {
         assert_eq!(uninstall(&saves, &save), 1);
         assert!(!copied.exists());
         assert_eq!(std::fs::read_dir(saves.join("E000000063CD98F9").join(TITLE).join("Headers").join(SAVEGAMES)).unwrap().count(), 0);
+        // Put in again, then its mod is gone: the record still takes it out; kept ones stay.
+        install(&saves, &save, "Legacy Mod").unwrap();
+        assert_eq!(uninstall_all_except(&saves, &[save.clone()]), 0);
+        assert_eq!(uninstall_all_except(&saves, &[]), 1);
+        assert_eq!(std::fs::read_dir(saves.join("E000000063CD98F9").join(TITLE).join(SAVEGAMES)).unwrap().count(), 0);
+        assert!(record_lines(&saves).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

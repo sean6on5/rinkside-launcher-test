@@ -761,6 +761,12 @@ impl App {
                 }
             }
         }
+        // And any the launcher put in for a mod that's no longer in the library.
+        let keep: Vec<PathBuf> = list.iter().filter(|m| m.id == picked).flat_map(|m| m.roster_saves.clone()).collect();
+        let gone = roster_saves::uninstall_all_except(&saves, &keep);
+        if gone > 0 {
+            launcher_log::line(format!("rosters: took {gone} roster save(s) of removed mods out of the game's saves"));
+        }
     }
 
     /// The picture packs' files (thousands) are removed on the art job's
@@ -2067,6 +2073,13 @@ impl App {
                 let id = text("id");
                 if self.mods_can_change() {
                     let (install, name) = (self.install_path(), self.mod_name(&id));
+                    // Its roster saves leave the game's saves with it.
+                    let saves = self.cfg.save_dir();
+                    if let Some(m) = self.mods().iter().find(|m| m.id == id) {
+                        for s in &m.roster_saves {
+                            roster_saves::uninstall(&saves, s);
+                        }
+                    }
                     if self.cfg.roster_mod == id {
                         self.cfg.roster_mod.clear();
                         self.cfg.save();

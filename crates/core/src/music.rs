@@ -166,6 +166,17 @@ fn read_names(install: &Path) -> Map<String, Value> {
     }
 }
 
+/// Before mods are laid down: My music gets its names file if it has songs but none yet
+/// (made by an older launcher, or with no names given).
+pub fn ensure_music_box(install: &Path) {
+    let work = work_dir(install);
+    if work.join(SBS).is_file() && !work.join(BOX).is_file() {
+        if let Err(e) = update_music_box(install, &read_names(install)) {
+            crate::launcher_log::line(format!("music: couldn't write My music's names file: {e}"));
+        }
+    }
+}
+
 /// Every slot, with the song in it now.
 pub fn list_slots(install: &Path) -> Result<Vec<Slot>, String> {
     let dir = current_dir(install);
@@ -373,7 +384,9 @@ fn update_music_box(install: &Path, names: &Map<String, Value>) -> Result<(), St
         }
     }
     let out = work_dir(install).join(BOX);
-    if wanted.is_empty() {
+    // With songs of the player's in, My music always carries its own names file (RinkSide's
+    // names where the player gave none): else another mod's could win, with its titles.
+    if wanted.is_empty() && !work_dir(install).join(SBS).is_file() {
         let _ = std::fs::remove_file(&out);
         return Ok(());
     }
@@ -951,6 +964,13 @@ mod tests {
         extract_slot(&dir, 1, false, &out).unwrap();
         assert_eq!(std::fs::read(&out).unwrap(), song(2, 48));
         assert_eq!(list_slots(&dir).unwrap().len(), 4); // RinkSide's bank, not the game's
+        // With no names given, My music still carries a names file (when the game has one).
+        let _ = std::fs::remove_file(work_dir(&dir).join(BOX));
+        if let Ok(stock) = std::fs::read("/tmp/box_stock.bin") {
+            std::fs::write(dir.join("game/_compiled/audio/music").join(BOX), &stock).unwrap();
+            ensure_music_box(&dir);
+            assert_eq!(std::fs::read(work_dir(&dir).join(BOX)).unwrap(), stock);
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1033,6 +1053,8 @@ mod tests {
     fn music_box_names_match_hecks_replacer() {
         let (Ok(stock), Ok(heck)) = (std::fs::read("/tmp/box_stock.bin"), std::fs::read("/tmp/box_heck.bin")) else { return };
         let want: Vec<(String, String)> = box_entries(&heck).into_iter().map(|e| (e.artist, e.title)).collect();
+        let same: Vec<(String, String)> = box_entries(&stock).into_iter().map(|e| (e.artist, e.title)).collect();
+        assert_eq!(write_box_names(&stock, &same).unwrap(), stock); // no names given: RinkSide's as it is
         let made = write_box_names(&stock, &want).unwrap();
         let got: Vec<(String, String)> = box_entries(&made).into_iter().map(|e| (e.artist, e.title)).collect();
         assert_eq!(got, want);

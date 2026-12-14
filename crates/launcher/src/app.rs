@@ -808,7 +808,16 @@ impl App {
     /// The switched-on mods in order, and the mod whose rosters are used ("" for none).
     fn mods_plan(&mut self) -> (Vec<String>, String) {
         self.mods();
-        let enabled = self.cfg.mods.iter().filter(|(_, on)| *on).map(|(id, _)| id.clone()).collect();
+        let mut enabled: Vec<String> = self.cfg.mods.iter().filter(|(_, on)| *on).map(|(id, _)| id.clone()).collect();
+        // My music is a whole copy of the music (songs and their names): it goes last, so
+        // another mod's music_musicboxdata.bin can't put old titles over its songs.
+        if let Some(i) = enabled.iter().position(|id| id == music::MOD_ID) {
+            let id = enabled.remove(i);
+            enabled.push(id);
+            if !self.cfg.install_dir.is_empty() {
+                music::ensure_music_box(&self.install_path());
+            }
+        }
         let roster_mod = if self.cfg.classic_rosters { self.cfg.roster_mod.clone() } else { String::new() };
         (enabled, roster_mod)
     }

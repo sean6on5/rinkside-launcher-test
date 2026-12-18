@@ -168,6 +168,10 @@ fn main() {
             if let Some(w) = tauri::Manager::get_webview_window(t, "main") {
                 round_corners(&w);
             }
+            // The Music page plays the songs it decodes there (asset: URLs).
+            let previews = rinkside_core::paths::config_dir().join("music-preview");
+            let _ = std::fs::create_dir_all(&previews);
+            let _ = tauri::Manager::asset_protocol_scope(t).allow_directory(&previews, false);
             app::start(t.handle().clone(), for_setup);
             Ok(())
         })

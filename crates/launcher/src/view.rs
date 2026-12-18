@@ -50,6 +50,27 @@ pub struct RecentGame {
     pub elo_tone: i32,
 }
 
+/// A mod in the library, in load order (the Mods page).
+#[derive(Serialize, Clone, Default, PartialEq)]
+pub struct ModRow {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub author: String,
+    pub description: String,
+    pub files: i32,
+    /// What it changes: "Rosters", "Textures", "Menus", "Audio", "Other".
+    pub tags: Vec<String>,
+    /// Switched on: its files (all but its rosters) go into the game.
+    pub on: bool,
+    /// It carries rosters, which can be picked on the Rosters card.
+    pub has_rosters: bool,
+    /// Its rosters are the ones in use.
+    pub rosters_in_use: bool,
+    /// Roster saves in it, which go into the game's saves to load in the game.
+    pub roster_saves: i32,
+}
+
 #[derive(Serialize, Clone, Default, PartialEq)]
 pub struct Profile {
     pub loaded: bool,
@@ -122,7 +143,34 @@ pub struct View {
     pub rosters_in_use: String,
     pub latest_art: bool,
     pub classic_rosters: bool,
+    /// With classic_rosters: the mod whose rosters are used ("" for the game's own).
+    pub roster_mod: String,
+    /// Its name ("" for none).
+    pub roster_mod_name: String,
+    /// A mod or roster save just added whose name to ask for ("" for none).
+    pub rename_prompt: String,
     pub rosters_busy: bool,
+
+    // --- Music (game/audio/music) ---
+    /// Every song slot, with the song in it now; empty when the game's music can't be read.
+    pub music_slots: Vec<rinkside_core::music::Slot>,
+    /// Why the music can't be read ("" when it can).
+    pub music_error: String,
+    /// Converting, decoding or writing songs.
+    pub music_busy: bool,
+    pub music_status: String,
+    /// A .wav to play now (a path; the window plays it) and what it is. Changes for every new one.
+    pub music_preview: String,
+    pub music_preview_label: String,
+    /// A picked song waiting to be trimmed and put in (name "" for none).
+    pub music_edit: MusicEdit,
+    /// Songs can be converted from .wav here (Windows, with EA's Sound eXchange).
+    pub music_wav_ok: bool,
+
+    // --- Mods ---
+    pub mods: Vec<ModRow>,
+    /// Adding or removing a mod.
+    pub mods_busy: bool,
     /// GM Connected: the custom roster this account's new leagues start from ("" = the official one), what
     /// the card says about it, the roster saves the game wrote (to pick from), and a request going on.
     pub gmc_roster_name: String,
@@ -213,4 +261,19 @@ pub struct View {
     pub rename_busy: bool,
     /// Counts finished username changes (the page clears its field).
     pub renames: i32,
+}
+
+/// A picked song on the Music page, before it goes in.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct MusicEdit {
+    pub name: String,
+    pub slots: Vec<usize>,
+    /// The song as .wav, to play while trimming.
+    pub src: String,
+    pub seconds: f64,
+    /// dB to sound as loud as the song it replaces.
+    pub suggest_gain: f64,
+    pub loudness_note: String,
+    /// It can be trimmed and turned up or down (converted again with sx.exe).
+    pub can_edit: bool,
 }

@@ -26,6 +26,8 @@
       <button type="button" data-page="Lobbies" data-label="Lobbies">Lobbies</button>
       <button type="button" data-page="Profile" data-label="Profile">Profile</button>
       <button type="button" data-page="Install" data-label="Install">Install</button>
+      <button type="button" data-page="Mods" data-label="Mods">Mods</button>
+      <button type="button" data-page="Music" data-label="Music">Music</button>
       <button type="button" data-page="Settings" data-label="Settings">Settings</button>
       <span class="tab-ink" id="tabInk" aria-hidden="true"></span>
     </nav>
@@ -211,6 +213,20 @@
               <div class="radios" role="radiogroup" aria-label="Rosters">
                 <button type="button" class="radio" id="rosNew" role="radio"><span class="ring"></span><span>2026-27 rosters (needed to play online)</span></button>
                 <button type="button" class="radio" id="rosOld" role="radio"><span class="ring"></span><span>Original 2014-15 rosters instead (offline only)</span></button>
+                <div class="radios" id="rosMods"></div>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn ghost small" id="rosLoad"><i data-i="plus"></i><span>Load your own roster folder</span></button>
+                <button type="button" class="btn ghost small" id="rosSave"><i data-i="plus"></i><span>Add a roster save</span></button>
+                <button type="button" class="btn ghost small" id="rosRenameBtn" hidden><span>Rename these rosters</span></button>
+              </div>
+              <div class="rename-box" id="rosRename" hidden>
+                <label class="fine" for="rosRenameInput" id="rosRenameLabel">Name these rosters</label>
+                <div class="btn-row">
+                  <span class="field slim"><input id="rosRenameInput" placeholder="e.g. Legacy Classic Mod or Fantasy League" spellcheck="false" autocomplete="off"></span>
+                  <button type="button" class="btn small" id="rosRenameSave"><span>Save name</span></button>
+                  <button type="button" class="btn ghost small" id="rosRenameCancel"><span>Keep this name</span></button>
+                </div>
               </div>
               <p class="fine" id="rostersNote"></p>
               <div class="row compact">
@@ -228,6 +244,77 @@
               </div>
               <button type="button" class="btn line small" id="rostersNow"><i data-i="refresh"></i><span>Update now</span></button>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mods: the player's own game files, in load order -->
+      <section class="page" data-page="Mods" hidden>
+        <div class="inner">
+          <h1 class="title">Mods</h1>
+          <p class="lede">Your own game files on top of RinkSide's. Switch mods on or off and set their order: when two mods change the same file, the lower one wins. They go into the game when you press Play.</p>
+          <p class="body-text" id="modsNoInstall">Install the game first, then add mods here.</p>
+          <div id="modsBox">
+            <div class="btn-row">
+              <button type="button" class="btn small" id="modsAdd"><i data-i="plus"></i><span>Add a mod folder</span></button>
+              <button type="button" class="btn line small" id="modsOpen"><i data-i="folder"></i><span>Open mods folder</span></button>
+              <button type="button" class="btn ghost small" id="modsRefresh"><i data-i="refresh"></i><span>Refresh</span></button>
+              <span class="tag live" id="modsBusy" hidden>Copying</span>
+            </div>
+            <section class="sec">
+              <h2>Load order</h2>
+              <div id="modsList"></div>
+              <p class="fine" id="modsEmpty">No mods yet. A mod is a folder with the game's own folders inside (db, fe, rendering, audio ...) holding the files it replaces, like the Xbox 360 files the PS3-to-360 converter writes.</p>
+            </section>
+            <p class="fine">A mod's rosters (its db folder) are used only when you pick them on the Install page's Rosters card, or with "Use its rosters" here. Online games use RinkSide's rosters; the rest of a mod still applies.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Music: the game's songs (audio/music), each slot replaceable -->
+      <section class="page" data-page="Music" hidden>
+        <div class="inner">
+          <h1 class="title">Music</h1>
+          <p class="lede">Listen to every song in the game and swap in your own. Pick a .wav (converted for you) or an already converted .sps, trim it and set its volume, listen, then put it in.</p>
+          <p class="body-text" id="musicNoInstall">Install the game first.</p>
+          <div id="musicBox">
+            <div class="btn-row" id="musicTabs"></div>
+            <div class="btn-row music-filters" id="musicFilters"></div>
+            <div class="music-player" id="musicPlayer" hidden>
+              <div class="txt"><b id="musicNow"></b><small id="musicStatus"></small></div>
+              <audio id="musicAudio" controls preload="auto"></audio>
+              <div class="music-edit" id="musicEdit" hidden>
+                <div class="music-edit-grid">
+                  <label>Start<span class="field slim"><input id="musicStart" inputmode="decimal" spellcheck="false" autocomplete="off"></span>
+                    <button type="button" class="btn ghost small" id="musicStartHere">Set to where it's playing</button></label>
+                  <label>End<span class="field slim"><input id="musicEnd" inputmode="decimal" spellcheck="false" autocomplete="off"></span>
+                    <button type="button" class="btn ghost small" id="musicEndHere">Set to where it's playing</button></label>
+                  <label>Volume <b id="musicGainText"></b>
+                    <input type="range" id="musicGain" min="-12" max="12" step="0.5" value="0">
+                    <button type="button" class="btn ghost small" id="musicGainMatch">Match the song it replaces</button></label>
+                </div>
+                <small class="fine" id="musicLoudNote"></small>
+                <div class="music-edit-grid two">
+                  <label>Title (optional)<span class="field slim"><input id="musicTitle" spellcheck="false" autocomplete="off"></span></label>
+                  <label>Artist (optional)<span class="field slim"><input id="musicArtist" spellcheck="false" autocomplete="off"></span></label>
+                </div>
+                <div class="btn-row">
+                  <button type="button" class="btn line small" id="musicListen"><span>Listen as it will sound in the game</span></button>
+                  <button type="button" class="btn small" id="musicPutIn"><span>Put it in</span></button>
+                  <button type="button" class="btn ghost small" id="musicCancel"><span>Cancel</span></button>
+                </div>
+              </div>
+            </div>
+            <p class="fine" id="musicBusyLine" hidden></p>
+            <p class="banner" id="musicError" hidden></p>
+            <section class="sec"><div id="musicList"></div></section>
+            <section class="sec">
+              <h2>Tools</h2>
+              <div class="row">
+                <div class="txt"><b>RinkSide's songs</b><small>Takes all your songs out (the My music mod) and goes back to RinkSide's music. Your .wav and .sps files aren't touched.</small></div>
+                <button type="button" class="btn line small danger" id="musicRestoreAll">Restore all</button>
+              </div>
+            </section>
           </div>
         </div>
       </section>

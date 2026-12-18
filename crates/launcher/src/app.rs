@@ -18,7 +18,7 @@ use rinkside_core::config::Config;
 use rinkside_core::game_settings::GameSettings;
 use rinkside_core::http::{self, Body, HttpResult};
 use rinkside_core::runner::{self, Runner};
-use rinkside_core::{launch, launcher_log, mover, packs, paths, updater};
+use rinkside_core::{launch, launcher_log, mods, mover, music, packs, paths, roster_saves, updater};
 
 use crate::gmc_leagues;
 use crate::gmc_roster;
@@ -64,6 +64,8 @@ struct LaunchPrep {
     /// The Visual C++ runtime downloaded into the game folder: DLLs fetched (0 when Windows
     /// already has a recent one), or why it couldn't be (`updater::ensure_vc_runtime`).
     runtime: Result<usize, String>,
+    /// The mods laid down for this game: files written, or why they couldn't be.
+    mods: Result<usize, String>,
 }
 
 impl LaunchPrep {
@@ -75,7 +77,60 @@ impl LaunchPrep {
             ticket: String::new(),
             outdated: String::new(),
             runtime: Ok(0),
+            mods: Ok(0),
         }
+    }
+}
+
+/// Puts every roster save of a mod into the game's saves, named after it in the game (or the mod).
+fn install_roster_saves(saves: &Path, info: &mods::ModInfo) -> Result<String, String> {
+    let mut names = Vec::new();
+    for (k, save) in info.roster_saves.iter().enumerate() {
+        // Named as the mod is in the launcher, so the game's list matches.
+        let name = if info.roster_saves.len() > 1 { format!("{} {}", info.name, k + 1) } else { info.name.clone() };
+        roster_saves::install(saves, save, &name)?;
+        names.push(name);
+    }
+    Ok(roster_save_note(&names.join("\", \"")))
+}
+
+fn roster_save_note(name: &str) -> String {
+    format!("Roster \"{name}\" is in your saves - load it in the game from your saved rosters")
+}
+
+/// What a Music page job finished with.
+enum MusicDone {
+    Slots(Vec<music::Slot>),
+    /// A .wav to play, and what it is.
+    Preview(PathBuf, String),
+    /// A picked song read and ready to trim: it, how loud it is, and how loud the song it replaces is.
+    Staged(StagedSong, music::Loudness, Option<music::Loudness>),
+    /// Songs written: what to say, and the slots now.
+    Written(String, Vec<music::Slot>),
+}
+
+/// A song the player picked, waiting to be trimmed and put in.
+#[derive(Clone)]
+struct StagedSong {
+    /// It as 16-bit .wav (in the preview folder, so the window can play it).
+    src: PathBuf,
+    /// The .sps picked, to use as it is when nothing is changed.
+    sps: Option<PathBuf>,
+    name: String,
+    slots: Vec<usize>,
+}
+
+/// Trim and volume for a staged song: from `start` to `end` seconds (0: its end), `gain` dB.
+#[derive(Clone, Copy)]
+struct SongEdit {
+    start: f64,
+    end: f64,
+    gain: f64,
+}
+
+impl SongEdit {
+    fn unchanged(&self, seconds: f64) -> bool {
+        self.start <= 0.0 && (self.end <= 0.0 || self.end >= seconds - 0.01) && self.gain.abs() < 0.05
     }
 }
 
@@ -97,6 +152,18 @@ pub struct App {
     art: Job<Result<(), String>>,
     art_done: Arc<AtomicI32>,
     art_total: Arc<AtomicI32>,
+    /// Adding or removing a mod in the library: what to tell the player, or what went wrong.
+    mods_job: Job<Result<String, String>>,
+    /// The Music page's work: reading the songs, converting, playing, writing.
+    music_job: Job<Result<MusicDone, String>>,
+    /// The slots the next picked song goes into.
+    music_targets: Vec<usize>,
+    /// A picked song waiting for "Put it in".
+    music_staged: Option<StagedSong>,
+    music_read: bool,
+    preview_n: u32,
+    /// The library as last read (mods::list_mods); None to read it again.
+    mods_list: Option<Vec<mods::ModInfo>>,
     report: Job<HttpResult>,
     /// The game's crash reports (logs/crash_*.txt, src/crash_report.cpp) being sent.
     crash_upload: Job<(PathBuf, HttpResult)>,
@@ -247,6 +314,13 @@ impl App {
             art: Job::default(),
             art_done: Arc::default(),
             art_total: Arc::default(),
+            mods_job: Job::default(),
+            music_job: Job::default(),
+            music_targets: Vec::new(),
+            music_staged: None,
+            music_read: false,
+            preview_n: 0,
+            mods_list: None,
             report: Job::default(),
             crash_upload: Job::default(),
             crash_scan: true,
@@ -611,7 +685,10 @@ impl App {
         let (done, total) = (Arc::clone(&self.art_done), Arc::clone(&self.art_total));
         done.store(0, Ordering::Relaxed);
         total.store(0, Ordering::Relaxed);
-        self.art.run(move || packs::sync_art_packs(&server, &install, &options, &done, &total));
+        self.art.run(move || {
+            mods::remove_mods(&install);
+            packs::sync_art_packs(&server, &install, &options, &done, &total)
+        });
     }
 
     fn finish_art_sync(&mut self) {
@@ -629,7 +706,10 @@ impl App {
             return;
         }
         let (server, install) = (self.cfg.server.clone(), self.install_path());
-        self.roster.run(move || packs::sync_roster_pack(&server, &install));
+        self.roster.run(move || {
+            mods::remove_mods(&install);
+            packs::sync_roster_pack(&server, &install)
+        });
     }
 
     /// Brings the game folder in line with the roster and picture choices,
@@ -643,8 +723,10 @@ impl App {
             return;
         }
         self.packs_changed = false;
+        self.sync_roster_saves();
         let install = self.install_path();
         if self.cfg.classic_rosters {
+            mods::remove_mods(&install);
             packs::remove_roster_pack(&install);
             self.rosters_for = None;
             self.remove_art_packs(install);
@@ -658,13 +740,580 @@ impl App {
         }
     }
 
+    /// Only the picked roster save is in the game's saves: the others are taken out, so the
+    /// game (which loads saved rosters itself) goes back to the rosters picked here.
+    fn sync_roster_saves(&mut self) {
+        if self.cfg.install_dir.is_empty() {
+            return;
+        }
+        let picked = if self.cfg.classic_rosters { self.cfg.roster_mod.clone() } else { String::new() };
+        let saves = self.cfg.save_dir();
+        let list = self.mods().to_vec();
+        for m in list.iter().filter(|m| !m.roster_saves.is_empty()) {
+            if m.id == picked {
+                if let Err(e) = install_roster_saves(&saves, m) {
+                    self.toast(format!("Roster save: {e}"));
+                }
+            } else {
+                let gone: usize = m.roster_saves.iter().map(|s| roster_saves::uninstall(&saves, s)).sum();
+                if gone > 0 {
+                    launcher_log::line(format!("rosters: took {} out of the game's saves", m.name));
+                }
+            }
+        }
+        // And any the launcher put in for a mod that's no longer in the library.
+        let keep: Vec<PathBuf> = list.iter().filter(|m| m.id == picked).flat_map(|m| m.roster_saves.clone()).collect();
+        let gone = roster_saves::uninstall_all_except(&saves, &keep);
+        if gone > 0 {
+            launcher_log::line(format!("rosters: took {gone} roster save(s) of removed mods out of the game's saves"));
+        }
+    }
+
     /// The picture packs' files (thousands) are removed on the art job's
     /// thread: on this one the window froze until they were gone.
     fn remove_art_packs(&mut self, install: PathBuf) {
         self.art_total.store(0, Ordering::Relaxed);
         self.art.run(move || {
+            mods::remove_mods(&install);
             packs::remove_art_packs(&install);
             Ok(())
+        });
+    }
+
+    // --------------------------------------------------------------- mods --
+
+    /// The library, read again when something changed it; the saved order
+    /// keeps up with it (new mods at the end, removed ones dropped).
+    fn mods(&mut self) -> &[mods::ModInfo] {
+        if self.mods_list.is_none() {
+            let list = if self.cfg.install_dir.is_empty() { Vec::new() } else { mods::list_mods(&self.install_path()) };
+            let before = self.cfg.mods.clone();
+            self.cfg.mods.retain(|(id, _)| list.iter().any(|m| &m.id == id));
+            for m in &list {
+                if !self.cfg.mods.iter().any(|(id, _)| id == &m.id) {
+                    self.cfg.mods.push((m.id.clone(), true));
+                }
+            }
+            if !self.cfg.roster_mod.is_empty() && !list.iter().any(|m| m.id == self.cfg.roster_mod && (m.rosters || !m.roster_saves.is_empty())) {
+                self.cfg.roster_mod.clear();
+            }
+            if before != self.cfg.mods {
+                self.cfg.save();
+            }
+            self.mods_list = Some(list);
+        }
+        self.mods_list.as_deref().unwrap_or_default()
+    }
+
+    /// The switched-on mods in order, and the mod whose rosters are used ("" for none).
+    fn mods_plan(&mut self) -> (Vec<String>, String) {
+        self.mods();
+        let mut enabled: Vec<String> = self.cfg.mods.iter().filter(|(_, on)| *on).map(|(id, _)| id.clone()).collect();
+        // My music is a whole copy of the music (songs and their names): it goes last, so
+        // another mod's music_musicboxdata.bin can't put old titles over its songs.
+        if let Some(i) = enabled.iter().position(|id| id == music::MOD_ID) {
+            let id = enabled.remove(i);
+            enabled.push(id);
+            if !self.cfg.install_dir.is_empty() {
+                // Built on the other mods' music, so it changes only the player's songs.
+                if let Err(e) = music::set_music_under(&self.install_path(), &enabled) {
+                    launcher_log::line(format!("music: couldn't build My music on the mods' music: {e}"));
+                }
+                music::ensure_music_box(&self.install_path());
+            }
+        }
+        let roster_mod = if self.cfg.classic_rosters { self.cfg.roster_mod.clone() } else { String::new() };
+        (enabled, roster_mod)
+    }
+
+    /// The switched-on mods, first to last.
+    fn enabled_mod_ids(&self) -> Vec<String> {
+        self.cfg.mods.iter().filter(|(_, on)| *on).map(|(id, _)| id.clone()).collect()
+    }
+
+    fn mod_name(&mut self, id: &str) -> String {
+        self.mods().iter().find(|m| m.id == id).map(|m| m.name.clone()).unwrap_or_else(|| id.to_string())
+    }
+
+    /// Mods change only while nothing else writes the game folder and the game is closed.
+    fn mods_can_change(&mut self) -> bool {
+        if self.cfg.install_dir.is_empty() {
+            self.toast("Install the game first");
+            return false;
+        }
+        if self.game_running() || self.busy_with_game_files() {
+            self.toast("Close the game and wait for the downloads first");
+            return false;
+        }
+        true
+    }
+
+    /// Copies a folder the player picked into the library (`rosters_only`: a roster they load).
+    fn add_mod(&mut self, from: PathBuf, rosters_only: bool) {
+        if !self.mods_can_change() {
+            return;
+        }
+        let (install, saves) = (self.install_path(), self.cfg.save_dir());
+        self.mods_job.run(move || {
+            let id = mods::import_mod(&from, &install, rosters_only)?;
+            if !rosters_only {
+                return Ok(format!("mod:{id}"));
+            }
+            // A roster folder: its db files become the rosters in use, its roster saves go to the saves.
+            let info = mods::read_mod(&mods::library_dir(&install).join(&id)).ok_or("the roster went missing")?;
+            let note = if info.roster_saves.is_empty() { String::new() } else { install_roster_saves(&saves, &info)? };
+            Ok(if info.rosters { format!("roster:{id}\n{note}") } else { note })
+        });
+    }
+
+    /// Brings a roster save (a file the player picked) into the library as rosters of its
+    /// own, puts it in the game's saves and picks it; then asks for its name.
+    fn add_roster_save(&mut self, file: PathBuf) {
+        if !self.mods_can_change() {
+            return;
+        }
+        let (install, saves) = (self.install_path(), self.cfg.save_dir());
+        self.mods_job.run(move || {
+            let name = match roster_saves::save_name(&file) {
+                n if n.is_empty() || n.starts_with("ROSTER ") => "Imported roster".to_string(),
+                n => n,
+            };
+            let id = mods::import_roster_save(&file, &install, &name)?;
+            let info = mods::read_mod(&mods::library_dir(&install).join(&id)).ok_or("the roster went missing")?;
+            let note = install_roster_saves(&saves, &info)?;
+            Ok(format!("rosternew:{id}\n{note}"))
+        });
+    }
+
+    /// Puts a mod's roster saves into the game's saves.
+    fn add_mod_roster_saves(&mut self, id: String) {
+        let Some(info) = self.mods().iter().find(|m| m.id == id).cloned() else { return };
+        if info.roster_saves.is_empty() || !self.mods_can_change() {
+            return;
+        }
+        let saves = self.cfg.save_dir();
+        self.mods_job.run(move || install_roster_saves(&saves, &info));
+    }
+
+    fn finish_mods_job(&mut self) {
+        let Some(r) = self.mods_job.take() else { return };
+        self.mods_list = None;
+        self.rosters_for = None; // a mod's name may have changed
+        match r {
+            Ok(done) => {
+                if let Some(rest) = done.strip_prefix("rosternew:") {
+                    // A roster save just added: picked, and its name asked for.
+                    let (id, note) = rest.split_once('\n').unwrap_or((rest, ""));
+                    let (id, note) = (id.to_string(), note.to_string());
+                    self.mods_list = None;
+                    self.use_roster_mod(id.clone());
+                    self.view.rename_prompt = id;
+                    if !note.is_empty() {
+                        self.toast(note);
+                    }
+                } else if let Some(rest) = done.strip_prefix("roster:") {
+                    // A roster the player loaded: used from now on (offline).
+                    let (id, note) = rest.split_once('\n').unwrap_or((rest, ""));
+                    let (id, note) = (id.to_string(), note.to_string());
+                    self.use_roster_mod(id);
+                    if !note.is_empty() {
+                        self.toast(note);
+                    }
+                } else if let Some(id) = done.strip_prefix("mod:") {
+                    let name = self.mod_name(id);
+                    self.toast(format!("Added {name} - it's on, and goes into the game when you press Play"));
+                } else if !done.is_empty() {
+                    self.toast(done);
+                }
+            }
+            Err(e) => self.toast(e),
+        }
+    }
+
+    /// The rosters of mod `id` instead of the server's (offline only, like the game's own).
+    fn use_roster_mod(&mut self, id: String) {
+        let name = self.mod_name(&id);
+        self.cfg.roster_mod = id;
+        self.cfg.classic_rosters = true;
+        self.cfg.save();
+        self.rosters_for = None;
+        self.apply_pack_choices();
+        let current = self.cfg.roster_mod.clone();
+        let info = self.mods().iter().find(|m| m.id == current).cloned();
+        match info {
+            // A roster save: into the game's saves (again, if it was taken out), to load in the game.
+            Some(info) if !info.roster_saves.is_empty() && !self.mods_job.busy() => {
+                let saves = self.cfg.save_dir();
+                self.mods_job.run(move || {
+                    install_roster_saves(&saves, &info)?;
+                    Ok(format!("Using {} - offline only. In the game, load \"{}\" from your saved rosters", info.name, info.name))
+                });
+            }
+            _ => self.toast(format!("Using the {name} rosters - offline only")),
+        }
+    }
+
+    /// Gives a mod (or roster save) the name the launcher shows, and the game for a roster save.
+    fn rename_mod(&mut self, id: String, name: String) {
+        let name = name.trim().to_string();
+        self.view.rename_prompt.clear();
+        if name.is_empty() || !self.mods_can_change() {
+            return;
+        }
+        let info = self.mods().iter().find(|m| m.id == id).cloned();
+        let (install, saves) = (self.install_path(), self.cfg.save_dir());
+        self.mods_job.run(move || {
+            mods::rename_mod(&install, &id, &name)?;
+            if let Some(mut info) = info.filter(|i| !i.roster_saves.is_empty()) {
+                info.name = name.clone();
+                let _ = install_roster_saves(&saves, &info);
+            }
+            Ok(format!("Renamed to {name}"))
+        });
+    }
+
+    fn move_mod(&mut self, id: &str, by: i32) {
+        let Some(i) = self.cfg.mods.iter().position(|(m, _)| m == id) else { return };
+        let j = i as i32 + by;
+        if j < 0 || j as usize >= self.cfg.mods.len() {
+            return;
+        }
+        self.cfg.mods.swap(i, j as usize);
+        self.cfg.save();
+    }
+
+    /// What the Mods page shows: the library in load order.
+    fn mods_view(&mut self) -> Vec<crate::view::ModRow> {
+        let list = self.mods().to_vec();
+        let roster = if self.cfg.classic_rosters { self.cfg.roster_mod.clone() } else { String::new() };
+        self.cfg
+            .mods
+            .iter()
+            .filter_map(|(id, on)| {
+                let m = list.iter().find(|m| &m.id == id)?;
+                Some(crate::view::ModRow {
+                    id: m.id.clone(),
+                    name: m.name.clone(),
+                    version: m.version.clone(),
+                    author: m.author.clone(),
+                    description: m.description.clone(),
+                    files: m.files as i32,
+                    tags: m.tags.clone(),
+                    on: *on,
+                    has_rosters: m.rosters,
+                    rosters_in_use: m.id == roster,
+                    roster_saves: m.roster_saves.len() as i32,
+                })
+            })
+            .collect()
+    }
+
+    // -------------------------------------------------------------- music --
+
+    fn music_tools(&self) -> PathBuf {
+        paths::config_dir().join("tools")
+    }
+
+    /// EA's Sound eXchange: the one in the launcher's tools folder, else one the player chose (Windows only).
+    fn find_sx(&self) -> Option<PathBuf> {
+        if !cfg!(windows) {
+            return None;
+        }
+        let here = self.exe_dir.join("tools").join("sx").join("sx.exe");
+        if here.is_file() {
+            return Some(here);
+        }
+        Some(PathBuf::from(&self.cfg.sx_path)).filter(|p| !self.cfg.sx_path.is_empty() && p.is_file())
+    }
+
+    /// Finds vgmstream (the launcher's tools folder, the PATH, the downloaded one) or downloads it.
+    fn vgmstream_finder(&self) -> impl Fn() -> Result<PathBuf, String> + Send + 'static {
+        let (bundled, tools) = (self.exe_dir.join("tools"), self.music_tools());
+        move || {
+            music::find_vgmstream(&bundled)
+                .or_else(|| music::find_vgmstream(&tools))
+                .map(Ok)
+                .unwrap_or_else(|| music::fetch_vgmstream(&tools))
+        }
+    }
+
+    /// A new file to decode a preview into (a new name each time, so the window reloads it).
+    fn next_preview(&mut self) -> PathBuf {
+        self.preview_n += 1;
+        let dir = paths::config_dir().join("music-preview");
+        // Earlier previews go; the one playing may still be open on Windows (then it stays).
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for e in entries.flatten() {
+                // The staged song's own .wav stays while it's staged.
+                if !e.file_name().to_string_lossy().starts_with("source-") {
+                    let _ = std::fs::remove_file(e.path());
+                }
+            }
+        }
+        dir.join(format!("preview-{}-{}.wav", std::process::id(), self.preview_n))
+    }
+
+    fn music_can_change(&mut self) -> bool {
+        if self.cfg.install_dir.is_empty() {
+            self.toast("Install the game first");
+            return false;
+        }
+        if self.game_running() || self.busy_with_game_files() {
+            self.toast("Close the game and wait for the downloads first");
+            return false;
+        }
+        true
+    }
+
+    fn read_music(&mut self) {
+        if self.cfg.install_dir.is_empty() || self.music_job.busy() {
+            return;
+        }
+        self.music_read = true;
+        let (install, under) = (self.install_path(), self.enabled_mod_ids());
+        self.music_job.run(move || {
+            // RinkSide's music under the player's: mods out of _mods (back on at Play).
+            mods::remove_mods(&install);
+            if let Err(e) = music::set_music_under(&install, &under) {
+                launcher_log::line(format!("music: couldn't build My music on the mods' music: {e}"));
+            }
+            music::list_slots(&install).map(MusicDone::Slots)
+        });
+    }
+
+    /// Plays slot `index` (`disc`: the disc's song in it).
+    fn play_slot(&mut self, index: usize, disc: bool) {
+        if self.cfg.install_dir.is_empty() || self.music_job.busy() {
+            return;
+        }
+        let (install, vgm, out) = (self.install_path(), self.vgmstream_finder(), self.next_preview());
+        let label = self
+            .view
+            .music_slots
+            .get(index)
+            .map(|s| if disc { format!("{} (RinkSide's)", s.base_song) } else { s.song.clone() })
+            .unwrap_or_default();
+        self.view.music_status = "Getting the song ready to play...".into();
+        self.music_job.run(move || {
+            let vgm = vgm()?;
+            let sps = out.with_extension("sps");
+            mods::remove_mods(&install);
+            music::extract_slot(&install, index, disc, &sps)?;
+            music::decode(&vgm, &sps, &out)?;
+            let _ = std::fs::remove_file(&sps);
+            Ok(MusicDone::Preview(out, label))
+        });
+    }
+
+    /// Reads the picked song (a .wav, or a converted .sps) to trim and play, and how
+    /// loud the song it replaces is, to match it.
+    fn stage_song(&mut self, file: PathBuf) {
+        if self.music_targets.is_empty() || self.music_job.busy() {
+            return;
+        }
+        let is_wav = file.extension().map(|e| e.eq_ignore_ascii_case("wav")).unwrap_or(false);
+        if is_wav && self.find_sx().is_none() {
+            self.toast(if cfg!(windows) {
+                "EA's Sound eXchange is missing from the launcher's tools\\sx folder"
+            } else {
+                "Converting .wav songs needs Windows for now; pick an already converted .sps"
+            });
+            return;
+        }
+        self.drop_staged();
+        let name = file
+            .file_stem()
+            .map(|s| s.to_string_lossy().replace("_converted", ""))
+            .unwrap_or_default();
+        let (install, vgm, out) = (self.install_path(), self.vgmstream_finder(), self.next_preview());
+        let slots = self.music_targets.clone();
+        self.view.music_status = format!("Reading {name}...");
+        self.music_job.run(move || {
+            let dir = out.parent().unwrap().to_path_buf();
+            let n = out.file_stem().unwrap().to_string_lossy().replace("preview-", "");
+            let src = dir.join(format!("source-{n}.wav"));
+            let mut sps = None;
+            if is_wav {
+                // Any .wav (24-bit, float ...) to plain 16-bit, which also checks it reads.
+                music::edit_wav(&file, &src, 0.0, 0.0, 0.0)?;
+            } else {
+                let copy = dir.join(format!("source-{n}.sps"));
+                std::fs::copy(&file, &copy).map_err(|e| format!("can't read {}: {e}", file.display()))?;
+                music::decode(&vgm()?, &copy, &src)?;
+                sps = Some(copy);
+            }
+            let loud = music::measure_wav(&src)?;
+            // The song in the first slot now, to match its volume.
+            let replaced = (|| {
+                let old = dir.join(format!("old-{n}.sps"));
+                let old_wav = dir.join(format!("old-{n}.wav"));
+                mods::remove_mods(&install);
+                music::extract_slot(&install, slots[0], false, &old).ok()?;
+                music::decode(&vgm().ok()?, &old, &old_wav).ok()?;
+                let l = music::measure_wav(&old_wav).ok();
+                let _ = std::fs::remove_file(&old);
+                let _ = std::fs::remove_file(&old_wav);
+                l
+            })();
+            Ok(MusicDone::Staged(StagedSong { src, sps, name, slots }, loud, replaced))
+        });
+    }
+
+    /// Forgets the staged song and its files.
+    fn drop_staged(&mut self) {
+        if let Some(st) = self.music_staged.take() {
+            let _ = std::fs::remove_file(&st.src);
+            if let Some(sps) = &st.sps {
+                let _ = std::fs::remove_file(sps);
+            }
+        }
+        self.view.music_edit = Default::default();
+    }
+
+    /// The staged song, trimmed and turned up or down, as a game stream (.sps bytes).
+    /// Runs in a job: sx is None where songs can't be converted.
+    fn render_staged(st: &StagedSong, edit: SongEdit, seconds: f64, sx: Option<&Path>, work: &Path) -> Result<Vec<u8>, String> {
+        if let (Some(sps), true) = (&st.sps, edit.unchanged(seconds)) {
+            return std::fs::read(sps).map_err(|e| e.to_string());
+        }
+        let Some(sx) = sx else {
+            return Err("trimming or changing the volume needs Windows (EA's Sound eXchange) for now".into());
+        };
+        let wav = work.with_extension("edit.wav");
+        music::edit_wav(&st.src, &wav, edit.start, edit.end, edit.gain)?;
+        let r = music::encode_wav(sx, &wav, &work.with_extension("sx"));
+        let _ = std::fs::remove_file(&wav);
+        r
+    }
+
+    /// Plays the staged song as it will sound in the game, with its trim and volume.
+    fn listen_staged(&mut self, edit: SongEdit) {
+        let Some(st) = self.music_staged.clone() else { return };
+        if self.music_job.busy() {
+            return;
+        }
+        let (sx, vgm, out, seconds) = (self.find_sx(), self.vgmstream_finder(), self.next_preview(), self.view.music_edit.seconds);
+        self.view.music_status = "Getting it ready to play...".into();
+        self.music_job.run(move || {
+            let label = format!("{} (as it will sound in the game)", st.name);
+            if sx.is_none() && !edit.unchanged(seconds) {
+                // No converter here: the trimmed .wav, which sounds nearly the same.
+                music::edit_wav(&st.src, &out, edit.start, edit.end, edit.gain)?;
+                return Ok(MusicDone::Preview(out, format!("{} (trimmed)", st.name)));
+            }
+            let data = Self::render_staged(&st, edit, seconds, sx.as_deref(), &out.with_extension("work"))?;
+            let sps = out.with_extension("sps");
+            std::fs::write(&sps, data).map_err(|e| e.to_string())?;
+            music::decode(&vgm()?, &sps, &out)?;
+            let _ = std::fs::remove_file(&sps);
+            Ok(MusicDone::Preview(out, label))
+        });
+    }
+
+    /// Puts the staged song in its slots, trimmed, with its volume, title and artist.
+    fn put_in_staged(&mut self, edit: SongEdit, title: String, artist: String) {
+        let Some(st) = self.music_staged.clone() else { return };
+        if !self.music_can_change() {
+            return;
+        }
+        let (install, sx, work, seconds) = (self.install_path(), self.find_sx(), self.next_preview(), self.view.music_edit.seconds);
+        let under = self.enabled_mod_ids();
+        self.view.music_status = "Writing the game's music...".into();
+        self.music_job.run(move || {
+            let data = Self::render_staged(&st, edit, seconds, sx.as_deref(), &work.with_extension("work"))?;
+            let song = music::NewSong { data, title: title.trim().to_string(), artist: artist.trim().to_string() };
+            let shown = if song.title.is_empty() { st.name.clone() } else { song.title.clone() };
+            let changes: BTreeMap<usize, music::Replacement> = st.slots.iter().map(|&i| (i, Some(song.clone()))).collect();
+            mods::remove_mods(&install);
+            music::set_music_under(&install, &under)?;
+            music::replace_slots(&install, &changes)?;
+            Ok(MusicDone::Written(format!("{shown} is in the game"), music::list_slots(&install)?))
+        });
+    }
+
+    /// RinkSide's songs back into `slots`.
+    fn restore_songs(&mut self, slots: Vec<usize>) {
+        if !self.music_can_change() {
+            return;
+        }
+        let (install, under) = (self.install_path(), self.enabled_mod_ids());
+        self.view.music_status = "Writing the game's music...".into();
+        self.music_job.run(move || {
+            let changes: BTreeMap<usize, music::Replacement> = slots.iter().map(|&i| (i, None)).collect();
+            mods::remove_mods(&install);
+            music::set_music_under(&install, &under)?;
+            music::replace_slots(&install, &changes)?;
+            Ok(MusicDone::Written("Back to RinkSide's song".into(), music::list_slots(&install)?))
+        });
+    }
+
+    fn finish_music(&mut self) {
+        let Some(r) = self.music_job.take() else { return };
+        self.view.music_status.clear();
+        match r {
+            Ok(MusicDone::Slots(slots)) => {
+                self.view.music_slots = slots;
+                self.view.music_error.clear();
+            }
+            Ok(MusicDone::Preview(wav, label)) => {
+                self.view.music_preview = wav.to_string_lossy().into_owned();
+                self.view.music_preview_label = label;
+            }
+            Ok(MusicDone::Staged(st, loud, replaced)) => {
+                self.view.music_preview = st.src.to_string_lossy().into_owned();
+                self.view.music_preview_label = format!("{} (not in the game yet)", st.name);
+                // To sound as loud as the song it replaces, within reason and without clipping much.
+                let suggest = replaced
+                    .map(|r| (r.rms_db - loud.rms_db).clamp(-12.0, 12.0).min(-loud.peak_db + 3.0))
+                    .map(|g| (g * 2.0).round() / 2.0)
+                    .unwrap_or(0.0);
+                self.view.music_edit = crate::view::MusicEdit {
+                    name: st.name.clone(),
+                    slots: st.slots.clone(),
+                    src: st.src.to_string_lossy().into_owned(),
+                    seconds: loud.seconds,
+                    suggest_gain: suggest,
+                    loudness_note: match replaced {
+                        Some(r) if (r.rms_db - loud.rms_db).abs() >= 1.0 => format!(
+                            "Your song is {:.0} dB {} than the song it replaces",
+                            (r.rms_db - loud.rms_db).abs(),
+                            if loud.rms_db < r.rms_db { "quieter" } else { "louder" }
+                        ),
+                        Some(_) => "Your song is about as loud as the song it replaces".into(),
+                        None => String::new(),
+                    },
+                    can_edit: self.find_sx().is_some(),
+                };
+                self.music_staged = Some(st);
+            }
+            Ok(MusicDone::Written(note, slots)) => {
+                self.view.music_slots = slots;
+                self.mods_list = None; // the "My music" mod came or went
+                self.drop_staged();
+                self.view.music_preview.clear();
+                self.toast(note);
+            }
+            Err(e) => {
+                if self.view.music_slots.is_empty() {
+                    self.view.music_error = e.clone();
+                }
+                self.toast(format!("Music: {e}"));
+            }
+        }
+    }
+
+    /// Opens the system's file picker for one kind of file; the choice lands in `picked`.
+    fn pick_file(&self, kind: &'static str, title: &str, filter: &str, exts: &[&str]) {
+        let Some(h) = &self.handle else { return };
+        let mut dialog = h.dialog().file().set_title(title).add_filter(filter, exts);
+        if let Some(w) = h.get_webview_window("main") {
+            dialog = dialog.set_parent(&w);
+        }
+        let slot = Arc::clone(&self.picked);
+        dialog.pick_file(move |p: Option<FilePath>| {
+            if let Some(path) = p.and_then(|p| p.into_path().ok()) {
+                *slot.lock().unwrap() = Some((kind.to_string(), path));
+            }
         });
     }
 
@@ -672,7 +1321,13 @@ impl App {
 
     /// Downloads, an update or a move write into the game folder.
     fn busy_with_game_files(&self) -> bool {
-        self.art.busy() || self.roster.busy() || self.launch.busy() || self.moving.busy() || self.update.busy()
+        self.art.busy()
+            || self.roster.busy()
+            || self.launch.busy()
+            || self.moving.busy()
+            || self.update.busy()
+            || self.mods_job.busy()
+            || self.music_job.busy()
     }
 
     /// Moves the game into the folder the player picked (mover::target_for).
@@ -760,11 +1415,17 @@ impl App {
         // it's recent enough (nothing downloaded), else the release's, into the game folder.
         let (server, install, update_token) = (self.cfg.server.clone(), self.install_path(), self.cfg.token.clone());
         self.launch_classic = self.cfg.classic_rosters;
+        self.sync_roster_saves();
+        let (enabled, roster_mod) = self.mods_plan();
         if self.cfg.classic_rosters {
             self.launch_online = false;
-            self.launch.run(move || LaunchPrep {
-                runtime: updater::ensure_vc_runtime(&server, &install, &update_token),
-                ..LaunchPrep::new()
+            self.launch.run(move || {
+                let enabled: Vec<&str> = enabled.iter().map(String::as_str).collect();
+                LaunchPrep {
+                    runtime: updater::ensure_vc_runtime(&server, &install, &update_token),
+                    mods: mods::apply_mods(&install, &mods::Plan { enabled, roster_mod: &roster_mod }),
+                    ..LaunchPrep::new()
+                }
             });
             return;
         }
@@ -795,6 +1456,8 @@ impl App {
         self.launch.run(move || {
             let mut prep = LaunchPrep::new();
             prep.runtime = updater::ensure_vc_runtime(&server, &install, &update_token);
+            // The syncs see only the packs' own files; mods go on top after them.
+            mods::remove_mods(&install);
             // Every game starts with the server's rosters, and its pictures
             // unless turned off (only what changed is downloaded).
             if art {
@@ -806,6 +1469,8 @@ impl App {
                 Ok(updated) => prep.updated = updated,
                 Err(e) => prep.result.error = e,
             }
+            let enabled: Vec<&str> = enabled.iter().map(String::as_str).collect();
+            prep.mods = mods::apply_mods(&install, &mods::Plan { enabled, roster_mod: "" });
             // Online, the game proves the account with a game ticket (tunnel, Blaze sign-in).
             if !token.is_empty() {
                 let body = json!({"version": version, "platform": platform});
@@ -834,7 +1499,11 @@ impl App {
         match self.spawn_game(&launch::game_env(&self.cfg)) {
             Ok(child) => {
                 self.game_spawned(child);
-                self.toast("Game started offline with the game's own 2014-15 rosters");
+                let rosters = match self.cfg.roster_mod.clone() {
+                    id if id.is_empty() => "the game's own 2014-15 rosters".to_string(),
+                    id => format!("custom rosters from {}", self.mod_name(&id)),
+                };
+                self.toast(format!("Game started offline with {rosters}"));
             }
             Err(e) => self.toast(e),
         }
@@ -912,6 +1581,15 @@ impl App {
             Ok(n) => launcher_log::line(format!("downloaded {n} Visual C++ runtime DLLs into the game folder")),
             // Started anyway: an older runtime Windows has may still do.
             Err(e) => launcher_log::line(format!("couldn't download the Visual C++ runtime: {e}")),
+        }
+        match &prep.mods {
+            Ok(0) => {}
+            Ok(n) => launcher_log::line(format!("mods: {n} files laid into the game")),
+            Err(e) => {
+                // Not started: the player expects their mods.
+                self.toast(format!("Mods couldn't be applied: {e}"));
+                return;
+            }
         }
         if self.launch_classic {
             self.start_game_classic();
@@ -1271,6 +1949,9 @@ impl App {
         match action {
             "navigate" => {
                 self.view.page = text("page");
+                if self.view.page == "Mods" {
+                    self.mods_list = None; // the player may have changed the folder
+                }
                 if self.view.page == "Install" {
                     self.view.gmc_roster_saves = gmc_roster::roster_saves(&self.cfg.save_dir());
                     if !self.cfg.token.is_empty() {
@@ -1360,6 +2041,7 @@ impl App {
             "set_classic_rosters" => {
                 let on = flag("on");
                 self.cfg.classic_rosters = on;
+                self.cfg.roster_mod.clear();
                 self.cfg.save();
                 self.apply_pack_choices();
                 let waiting = self.packs_changed;
@@ -1378,6 +2060,121 @@ impl App {
                     self.toast("Back to the game's own photos, logos and jerseys - online still works");
                 }
             }
+
+            "mods_add" => {
+                if self.mods_can_change() {
+                    self.pick("mod", "Choose a mod folder (its db, fe, rendering ... folders inside)", true, false);
+                }
+            }
+            "roster_load" => {
+                if self.mods_can_change() {
+                    self.pick("roster_folder", "Choose a roster folder (a db folder or a roster save inside)", true, false);
+                }
+            }
+            "roster_save_add" => {
+                if self.mods_can_change() {
+                    self.pick("roster_save", "Choose a roster save (e.g. Xenia's content\\...\\454109EC\\00000001\\ROSTER ...)", false, false);
+                }
+            }
+            "mod_roster_save" => self.add_mod_roster_saves(text("id")),
+            "mods_refresh" => self.mods_list = None,
+            "mods_open_folder" => {
+                if !self.cfg.install_dir.is_empty() {
+                    let dir = mods::library_dir(&self.install_path());
+                    let _ = std::fs::create_dir_all(&dir);
+                    open_url(&dir.to_string_lossy());
+                }
+            }
+            "mod_set" => {
+                let id = text("id");
+                if let Some(m) = self.cfg.mods.iter_mut().find(|(m, _)| *m == id) {
+                    m.1 = flag("on");
+                    self.cfg.save();
+                }
+            }
+            "mod_move" => self.move_mod(&text("id"), int("by")),
+            "mod_remove" => {
+                let id = text("id");
+                if self.mods_can_change() {
+                    let (install, name) = (self.install_path(), self.mod_name(&id));
+                    // Its roster saves leave the game's saves with it.
+                    let saves = self.cfg.save_dir();
+                    if let Some(m) = self.mods().iter().find(|m| m.id == id) {
+                        for s in &m.roster_saves {
+                            roster_saves::uninstall(&saves, s);
+                        }
+                    }
+                    if self.cfg.roster_mod == id {
+                        self.cfg.roster_mod.clear();
+                        self.cfg.save();
+                    }
+                    self.mods_job.run(move || {
+                        mods::remove_mods(&install);
+                        mods::delete_mod(&install, &id)?;
+                        Ok(format!("Removed {name}"))
+                    });
+                }
+            }
+            "mod_rename" => self.rename_mod(text("id"), text("name")),
+            "rename_cancel" => self.view.rename_prompt.clear(),
+            "use_mod_rosters" => {
+                let id = text("id");
+                if self.mods().iter().any(|m| m.id == id && (m.rosters || !m.roster_saves.is_empty())) {
+                    self.use_roster_mod(id);
+                }
+            }
+
+            "music_read" => self.read_music(),
+            "music_play" => self.play_slot(int("index") as usize, flag("disc")),
+            "music_stop" => self.view.music_preview.clear(),
+            "music_pick" => {
+                let slots: Vec<usize> = args
+                    .get("slots")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Value::as_u64).map(|i| i as usize).collect())
+                    .unwrap_or_default();
+                if !slots.is_empty() && self.music_can_change() {
+                    self.music_targets = slots;
+                    let exts: &[&str] = if self.find_sx().is_some() { &["wav", "sps"] } else { &["sps"] };
+                    self.pick_file("song", "Choose a song (.wav, or a converted .sps)", "Songs", exts);
+                }
+            }
+            "music_listen" | "music_put_in" => {
+                let num = |k: &str| args.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+                let edit = SongEdit { start: num("start"), end: num("end"), gain: num("gain").clamp(-24.0, 24.0) };
+                if edit.end > 0.0 && edit.end <= edit.start + 0.5 {
+                    self.toast("The end has to be after the start");
+                } else if action == "music_listen" {
+                    self.listen_staged(edit);
+                } else {
+                    self.put_in_staged(edit, text("title"), text("artist"));
+                }
+            }
+            "music_cancel" => {
+                self.drop_staged();
+                self.view.music_preview.clear();
+            }
+            "music_restore" => {
+                let slots: Vec<usize> = args
+                    .get("slots")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Value::as_u64).map(|i| i as usize).collect())
+                    .unwrap_or_default();
+                if !slots.is_empty() {
+                    self.restore_songs(slots);
+                }
+            }
+            "music_restore_all" => {
+                if self.music_can_change() {
+                    let install = self.install_path();
+                    self.music_job.run(move || {
+                        mods::remove_mods(&install);
+                        music::restore_all(&install)?;
+                        Ok(MusicDone::Written("All songs are back to RinkSide's".into(), music::list_slots(&install)?))
+                    });
+                }
+            }
+            "music_choose_sx" => self.pick_file("sx", "Choose sx.exe (EA Sound eXchange)", "sx.exe", &["exe"]),
 
             "play_online" => self.start_game(true),
             "play_offline" => self.start_game(false),
@@ -1496,6 +2293,15 @@ impl App {
                     self.upload_gmc_roster(path, name);
                 }
                 "move" => self.start_move(&path),
+                "mod" => self.add_mod(path, false),
+                "song" => self.stage_song(path),
+                "sx" => {
+                    self.cfg.sx_path = text;
+                    self.cfg.save();
+                    self.toast("sx.exe set - pick your .wav again");
+                }
+                "roster_folder" => self.add_mod(path, true),
+                "roster_save" => self.add_roster_save(path),
                 "proton_dir" => {
                     self.view.proton_dir = text.clone();
                     self.set_proton_dir(text);
@@ -1601,7 +2407,14 @@ impl App {
         let syncing = self.roster.busy() || self.launch.busy();
         if installed && (syncing || self.rosters_for.as_deref() != Some(self.cfg.install_dir.as_str())) {
             let pack = packs::installed_pack(&self.install_path());
-            self.view.rosters_in_use = if pack.is_empty() { "the game's own (2014-15)".to_string() } else { pack };
+            let roster_mod = self.cfg.roster_mod.clone();
+            self.view.rosters_in_use = if self.cfg.classic_rosters && !roster_mod.is_empty() {
+                format!("{} (custom rosters, offline)", self.mod_name(&roster_mod))
+            } else if pack.is_empty() {
+                "the game's own (2014-15)".to_string()
+            } else {
+                pack
+            };
             self.rosters_for = (!syncing).then(|| self.cfg.install_dir.clone());
         }
         let roster = self.roster.take();
@@ -1621,6 +2434,17 @@ impl App {
         }
         self.view.latest_art = self.cfg.latest_art;
         self.view.classic_rosters = self.cfg.classic_rosters;
+        self.view.roster_mod = if self.cfg.classic_rosters { self.cfg.roster_mod.clone() } else { String::new() };
+        self.view.roster_mod_name = if self.view.roster_mod.is_empty() { String::new() } else { self.mod_name(&self.view.roster_mod.clone()) };
+        self.finish_mods_job();
+        self.finish_music();
+        if self.view.page == "Music" && !self.music_read && self.cfg.installed() {
+            self.read_music();
+        }
+        self.view.music_busy = self.music_job.busy();
+        self.view.music_wav_ok = self.find_sx().is_some();
+        self.view.mods_busy = self.mods_job.busy();
+        self.view.mods = self.mods_view();
         self.view.rosters_busy = self.roster.busy() || self.art.busy();
 
         // Play.
@@ -2244,8 +3068,38 @@ fn open_url(url: &str) {
 /// NHLLAUNCHER_DEMO=1: sample data on every page, for reviewing the design
 /// without a server or an install.
 fn demo(v: &mut View) {
-    use crate::view::RecentGame;
+    use crate::view::{ModRow, RecentGame};
     let mode = std::env::var("NHLLAUNCHER_DEMO").unwrap_or_default();
+    if mode == "music-edit" && !v.music_slots.is_empty() {
+        v.music_edit = crate::view::MusicEdit {
+            name: "Heroes".into(),
+            slots: vec![0, 1, 2],
+            src: String::new(),
+            seconds: 215.4,
+            suggest_gain: 4.5,
+            loudness_note: "Your song is 5 dB quieter than the song it replaces".into(),
+            can_edit: true,
+        };
+        v.music_preview_label = "Heroes (not in the game yet)".into();
+    }
+    let row = |id: &str, name: &str, version: &str, author: &str, files: i32, tags: &[&str], on: bool, rosters: bool| ModRow {
+        id: id.into(),
+        name: name.into(),
+        version: version.into(),
+        author: author.into(),
+        description: String::new(),
+        files,
+        tags: tags.iter().map(|t| t.to_string()).collect(),
+        on,
+        has_rosters: rosters,
+        rosters_in_use: false,
+        roster_saves: 0,
+    };
+    v.mods = vec![
+        row("legacy-classic", "Legacy Classic Mod", "1.0", "Sean", 412, &["Rosters", "Menus", "Textures"], true, true),
+        row("arena-music", "Arena & Menu Music Revamp", "1.2", "Sean", 96, &["Audio"], true, false),
+        row("retro-boards", "Retro Boards", "", "", 14, &["Textures"], false, false),
+    ];
     if v.pad_values.is_empty() {
         v.pad_values = PAD_INTS.iter().map(|&(k, default, _, _)| (k.to_string(), default)).collect();
     }
